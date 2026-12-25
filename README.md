@@ -92,8 +92,22 @@ docker compose stop
 | `docker compose stop`  | Stop Postgres                |
 | `npm run dev`          | Start the development server |
 | `npm run lint`         | Run ESLint                   |
+| `npm test`             | Run unit tests once          |
+| `npm run test:watch`   | Re-run unit tests on change  |
 | `npm run build`        | Create a production build    |
 | `npm run start`        | Serve the production build   |
+
+## Tests
+
+Unit tests use Vitest. They cover nutrition math, form validation, auth helpers, and request routing. They do not need Postgres.
+
+```bash
+npm test
+```
+
+`npm test` runs the suite once and exits. Use `npm run test:watch` while you edit.
+
+GitHub Actions runs lint and unit tests on every pull request. The workflow uses the public repository's free Actions minutes. It does not use paid Vercel features.
 
 The app reads `DATABASE_URL` from `.env`.
 
