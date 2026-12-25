@@ -21,8 +21,11 @@
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
+  "engines": {
+    "node": "26.x"
+  },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^26",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
