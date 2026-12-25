@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "fineli:import": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env scripts/import-fineli.mts"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "node": "26.x"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
