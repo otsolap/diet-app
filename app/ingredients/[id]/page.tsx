@@ -58,7 +58,9 @@ function FoodView({
         kcalPer100={food.kcal}
         units={food.units}
         nutrients={food.basis}
-        actions={<SaveIngredient foodId={food.id} saved={saved} />}
+        actions={
+          <SaveIngredient foodId={food.id} saved={saved} signedIn={signedIn} />
+        }
       />
     </PageMain>
   );
