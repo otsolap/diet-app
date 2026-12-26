@@ -84,6 +84,41 @@ test("signed-out Save on public search is disabled and links to sign-in", async 
   expect(ingredientPosts).toEqual([]);
 });
 
+test("signed-out Save on a public food page is disabled and links to sign-in", async ({
+  page,
+}) => {
+  const ingredientPosts: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().includes("/api/ingredients")
+    ) {
+      ingredientPosts.push(request.url());
+    }
+  });
+
+  await page.goto("/ingredients/1");
+  const main = page.getByRole("main");
+  const save = main.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+  await expect(main.locator('form[action="/api/ingredients"]')).toHaveCount(0);
+  const saveSignIn = main
+    .getByRole("paragraph")
+    .filter({ hasText: "to save." })
+    .getByRole("link", { name: "Sign in" });
+  await expect(saveSignIn).toHaveAttribute("href", "/login");
+  await expect(main.getByText("to save.")).toBeVisible();
+
+  await save.click({ force: true });
+  expect(ingredientPosts).toEqual([]);
+  await expect(page.getByText("401")).toHaveCount(0);
+
+  await saveSignIn.click();
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(ingredientPosts).toEqual([]);
+});
+
 test("signed-out visitors are sent from meals to login", async ({ page }) => {
   await page.goto("/meals");
   await expect(page).toHaveURL(/\/login\?error=signedout/);
@@ -192,6 +227,48 @@ test("signed-in search shows matching portions only on page 1", async ({
   await expect(page.getByText("Page 2 of 2")).toBeVisible();
   await expect(page.getByRole("link", { name: /Milk item 21/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /milk glass/ })).toHaveCount(0);
+});
+
+test("portion create and update accept two-decimal gram weights", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(ownerEmail);
+  await page.getByLabel("Password").fill(ownerPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/saved-ingredients");
+
+  await page.goto("/ingredients/1");
+  await page.getByRole("button", { name: "Save a portion" }).click();
+  await page.getByLabel("Name").fill("teaspoon");
+  await page.getByLabel("Grams").fill("6.75");
+  await page.getByRole("button", { name: "Save portion" }).click();
+  await expect(page.getByRole("heading", { name: "teaspoon" })).toBeVisible();
+  await expect(page.getByText("6.75 g", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Grams")).toHaveValue("6.75");
+
+  await page.getByLabel("Name").fill("small teaspoon");
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(
+    page.getByRole("heading", { name: "small teaspoon" }),
+  ).toBeVisible();
+  await expect(page.getByText("6.75 g", { exact: true })).toBeVisible();
+
+  await page.getByLabel("Grams").fill("0.05");
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(
+    page.getByRole("heading", { name: "small teaspoon" }),
+  ).toBeVisible();
+  await expect(page.getByText("0.05 g", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Grams")).toHaveValue("0.05");
+
+  await page.goto("/ingredients/1");
+  await page.getByRole("button", { name: "Save a portion" }).click();
+  await page.getByLabel("Name").fill("pinch");
+  await page.getByLabel("Grams").fill("0.05");
+  await page.getByRole("button", { name: "Save portion" }).click();
+  await expect(page.getByRole("heading", { name: "pinch" })).toBeVisible();
+  await expect(page.getByText("0.05 g", { exact: true })).toBeVisible();
 });
 
 function slotSection(page: Page, name: string) {
