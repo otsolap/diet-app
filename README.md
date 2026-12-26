@@ -56,7 +56,7 @@ These pages stay open without a session: `/`, `/about`, `/login`, `/setup`, `/in
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) 20.9 or later
+- [Node.js](https://nodejs.org/) 26 LTS
 - npm
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
