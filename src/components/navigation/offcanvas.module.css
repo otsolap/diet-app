@@ -143,3 +143,11 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+/* Desktop styles */
+@media (width >= 1280px) {
+	.panel {
+		width: 28.125rem;
+		max-width: 28.125rem;
+	}
+}
