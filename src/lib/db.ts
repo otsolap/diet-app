@@ -150,6 +150,13 @@ function ensureSchema() {
 
     CREATE UNIQUE INDEX IF NOT EXISTS meal_item_portion_key
       ON meal_item (meal_id, portion_id) WHERE portion_id IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS calorie_goal (
+      user_id uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      kcal integer NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK (kcal > 0)
+    );
   `,
     )
     .then(

@@ -72,6 +72,27 @@ function MealsIcon() {
   );
 }
 
+function TdeeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 4.5c2.4 2.8 4 5 4 7.3A4 4 0 0 1 12 15.8 4 4 0 0 1 8 11.8c0-2.3 1.6-4.5 4-7.3Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.2 16.8c.9 1.5 2.2 2.4 3.8 2.4s2.9-.9 3.8-2.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function TabIcon({ tab }: { tab: (typeof TABS)[number]["tab"] }) {
   if (tab === "search") {
     return <SearchIcon />;
@@ -79,6 +100,10 @@ function TabIcon({ tab }: { tab: (typeof TABS)[number]["tab"] }) {
 
   if (tab === "ingredients") {
     return <IngredientsIcon />;
+  }
+
+  if (tab === "tdee") {
+    return <TdeeIcon />;
   }
 
   return <MealsIcon />;
