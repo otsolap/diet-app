@@ -19,6 +19,7 @@ export type CalendarDay = {
   date: CalendarDate;
   weekday: (typeof WEEKDAYS)[number];
   label: string;
+  dayNumber: string;
   plan: DayPlanSummary | null;
 };
 
@@ -30,6 +31,22 @@ export type CalendarWeek = {
   days: CalendarDay[];
   placed: number;
   kcal: number | null;
+};
+
+export const CALENDAR_VIEWS = ["day", "week", "month"] as const;
+
+export type CalendarView = (typeof CALENDAR_VIEWS)[number];
+
+export type CalendarMonthDay = CalendarDay & {
+  inMonth: boolean;
+};
+
+export type CalendarMonth = {
+  start: CalendarDate;
+  label: string;
+  previous: CalendarDate;
+  next: CalendarDate;
+  days: CalendarMonthDay[];
 };
 
 function pad(value: number) {
@@ -97,6 +114,60 @@ export function weekDates(start: CalendarDate) {
   return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }
 
+export function parseCalendarView(value: string): CalendarView {
+  return CALENDAR_VIEWS.includes(value as CalendarView)
+    ? (value as CalendarView)
+    : "week";
+}
+
+export function monthStart(value: CalendarDate): CalendarDate {
+  const parsed = parseCalendarDate(value) ?? todayDate();
+  return `${parsed.slice(0, 8)}01`;
+}
+
+export function addMonths(value: CalendarDate, months: number): CalendarDate {
+  const start = monthStart(value);
+  const [year, month] = start.split("-").map(Number);
+  const date = utcDate(year, month + months, 1);
+  return formatDate(date);
+}
+
+export function monthEnd(value: CalendarDate): CalendarDate {
+  return addDays(addMonths(value, 1), -1);
+}
+
+export function monthGridDates(value: CalendarDate) {
+  const start = weekStart(monthStart(value));
+  const end = addDays(weekStart(monthEnd(value)), 6);
+  const dates: CalendarDate[] = [];
+  let cursor = start;
+
+  while (cursor <= end) {
+    dates.push(cursor);
+    cursor = addDays(cursor, 1);
+  }
+
+  return dates;
+}
+
+export function monthLabel(value: CalendarDate) {
+  const start = monthStart(value);
+  const [year, month] = start.split("-").map(Number);
+  return new Intl.DateTimeFormat("en", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(utcDate(year, month, 1));
+}
+
+export function calendarHref(view: CalendarView, date: CalendarDate): string {
+  if (view === "week") {
+    return `/calendar?week=${weekStart(date)}`;
+  }
+
+  return `/calendar?view=${view}&date=${date}`;
+}
+
 function weekdayLabel(value: CalendarDate) {
   const [year, month, day] = value.split("-").map(Number);
   const date = utcDate(year, month, day);
@@ -113,7 +184,11 @@ function dateLabel(value: CalendarDate) {
   }).format(utcDate(year, month, day));
 }
 
-function sumPlaced(days: CalendarDay[]) {
+function dayNumber(value: CalendarDate) {
+  return String(Number(value.slice(8)));
+}
+
+export function sumPlaced(days: CalendarDay[]) {
   const placed = days.filter((day) => day.plan);
   if (placed.length === 0) {
     return { placed: 0, kcal: null };
@@ -131,10 +206,11 @@ function sumPlaced(days: CalendarDay[]) {
   return { placed: placed.length, kcal: total };
 }
 
-export async function getCalendarWeek(userId: string, week: CalendarDate) {
-  const start = weekStart(week);
-  const dates = weekDates(start);
-  const end = dates[6] ?? start;
+async function plansByDate(
+  userId: string,
+  start: CalendarDate,
+  end: CalendarDate,
+) {
   const [plans, placements] = await Promise.all([
     listDayPlans(userId),
     query<{ date: string; day_plan_id: string }>(
@@ -145,15 +221,59 @@ export async function getCalendarWeek(userId: string, week: CalendarDate) {
     ),
   ]);
   const byId = new Map(plans.map((plan) => [plan.id, plan]));
-  const byDate = new Map(
+
+  return new Map(
     placements.rows.map((row) => [row.date, byId.get(row.day_plan_id) ?? null]),
   );
-  const days: CalendarDay[] = dates.map((date) => ({
+}
+
+function calendarDay(
+  date: CalendarDate,
+  plan: DayPlanSummary | null,
+): CalendarDay {
+  return {
     date,
     weekday: weekdayLabel(date),
     label: dateLabel(date),
-    plan: byDate.get(date) ?? null,
-  }));
+    dayNumber: dayNumber(date),
+    plan,
+  };
+}
+
+export async function getCalendarDay(userId: string, date: CalendarDate) {
+  const parsed = parseCalendarDate(date) ?? todayDate();
+  const byDate = await plansByDate(userId, parsed, parsed);
+  return calendarDay(parsed, byDate.get(parsed) ?? null);
+}
+
+export async function getCalendarMonth(userId: string, date: CalendarDate) {
+  const start = monthStart(date);
+  const dates = monthGridDates(start);
+  const gridStart = dates[0] ?? start;
+  const gridEnd = dates[dates.length - 1] ?? start;
+  const byDate = await plansByDate(userId, gridStart, gridEnd);
+  const month = start.slice(0, 7);
+
+  return {
+    start,
+    label: monthLabel(start),
+    previous: addMonths(start, -1),
+    next: addMonths(start, 1),
+    days: dates.map((gridDate) => ({
+      ...calendarDay(gridDate, byDate.get(gridDate) ?? null),
+      inMonth: gridDate.startsWith(month),
+    })),
+  } satisfies CalendarMonth;
+}
+
+export async function getCalendarWeek(userId: string, week: CalendarDate) {
+  const start = weekStart(week);
+  const dates = weekDates(start);
+  const end = dates[6] ?? start;
+  const byDate = await plansByDate(userId, start, end);
+  const days: CalendarDay[] = dates.map((date) =>
+    calendarDay(date, byDate.get(date) ?? null),
+  );
   const totals = sumPlaced(days);
 
   return {

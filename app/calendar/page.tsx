@@ -10,12 +10,19 @@ import {
 } from "@/src/components/page/page-frame";
 import { requireUser } from "@/src/lib/auth";
 import {
+  addDays,
+  calendarHref,
+  getCalendarDay,
+  getCalendarMonth,
   getCalendarWeek,
   parseCalendarDate,
+  parseCalendarView,
   todayDate,
   weekGoal,
   weekStart,
   type CalendarDay,
+  type CalendarMonthDay,
+  type CalendarView,
 } from "@/src/lib/calendar";
 import { goalCompare, listDayPlans } from "@/src/lib/day-plans";
 import { formatKcal } from "@/src/lib/format";
@@ -26,6 +33,16 @@ import styles from "./calendar.module.css";
 export const metadata: Metadata = {
   title: "Calendar",
 };
+
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
 
 function weekMessage(compare: "under" | "over" | "on") {
   if (compare === "under") {
@@ -51,48 +68,111 @@ function dayMessage(compare: "under" | "over" | "on") {
   return "On the daily goal.";
 }
 
+function viewLabel(view: CalendarView) {
+  if (view === "day") {
+    return "Day";
+  }
+
+  if (view === "month") {
+    return "Month";
+  }
+
+  return "Week";
+}
+
 function DayCard({
   day,
   week,
+  view,
   plans,
   goal,
+  today,
+  compact,
+  outside,
 }: {
   day: CalendarDay;
   week: string;
+  view: CalendarView;
   plans: { id: string; name: string; kcal: number | null }[];
   goal: number | null;
+  today: string;
+  compact?: boolean;
+  outside?: boolean;
 }) {
   const compare =
     day.plan && goal !== null ? goalCompare(day.plan.kcal, goal) : null;
+  const className = [
+    styles.day,
+    day.date === today ? styles.dayToday : "",
+    outside ? styles.dayOutside : "",
+    compact ? styles.dayCompact : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <li className={styles.day}>
+    <li className={className}>
       <div className={styles.dayHead}>
         <p className={styles.weekday}>{day.weekday}</p>
-        <p className={styles.date}>{day.label}</p>
+        {compact ? (
+          <Link
+            className={`${styles.date} ${styles.dateLink}`}
+            href={calendarHref("day", day.date)}
+          >
+            <span className={styles.dateFull}>{day.label}</span>
+            <span className={styles.dateShort}>{day.dayNumber}</span>
+          </Link>
+        ) : (
+          <p className={styles.date}>{day.label}</p>
+        )}
       </div>
       {day.plan ? (
         <>
           <Link className={styles.planName} href={`/days/${day.plan.id}`}>
             {day.plan.name}
           </Link>
-          <p className={styles.kcal}>{formatKcal(day.plan.kcal)}</p>
-          {compare ? (
+          <p className={styles.kcal}>
+            {compact ? (
+              <>
+                <span className={styles.kcalFull}>
+                  {formatKcal(day.plan.kcal)}
+                </span>
+                <span className={styles.kcalShort}>
+                  {day.plan.kcal === null ? "—" : day.plan.kcal}
+                </span>
+              </>
+            ) : (
+              formatKcal(day.plan.kcal)
+            )}
+          </p>
+          {compare && !compact ? (
             <p className={styles.note}>{dayMessage(compare)}</p>
           ) : null}
-          <form method="post" action="/api/calendar">
-            <input type="hidden" name="intent" value="clear" />
-            <input type="hidden" name="date" value={day.date} />
-            <input type="hidden" name="week" value={week} />
-            <button className={styles.clear} type="submit">
-              Clear
-            </button>
-          </form>
+          {compact ? null : (
+            <form method="post" action="/api/calendar">
+              <input type="hidden" name="intent" value="clear" />
+              <input type="hidden" name="date" value={day.date} />
+              <input type="hidden" name="week" value={week} />
+              <input type="hidden" name="view" value={view} />
+              <button className={styles.clear} type="submit">
+                Clear
+              </button>
+            </form>
+          )}
         </>
       ) : (
-        <p className={styles.empty}>No day plan.</p>
+        <p className={styles.empty}>
+          {compact ? (
+            <>
+              <span className={styles.emptyFull}>No day plan.</span>
+              <span className={styles.emptyShort}>Empty</span>
+            </>
+          ) : (
+            "No day plan."
+          )}
+        </p>
       )}
-      {plans.length > 0 ? (
+      {!compact && plans.length > 0 ? (
         <form
           className={styles.assignForm}
           method="post"
@@ -101,6 +181,7 @@ function DayCard({
           <input type="hidden" name="intent" value="assign" />
           <input type="hidden" name="date" value={day.date} />
           <input type="hidden" name="week" value={week} />
+          <input type="hidden" name="view" value={view} />
           <label className={foodStyles.field}>
             <span className={foodStyles.srOnly}>Day plan</span>
             <select
@@ -126,68 +207,27 @@ function DayCard({
   );
 }
 
-async function CalendarView({
-  searchParams,
-}: Pick<PageProps<"/calendar">, "searchParams">) {
-  await connection();
-  const user = await requireUser();
-  const params = await searchParams;
-  const requested = parseCalendarDate(firstQueryValue(params.week) ?? "");
-  const week = weekStart(requested ?? todayDate());
-  const [calendar, plans, goal] = await Promise.all([
-    getCalendarWeek(user.id, week),
-    listDayPlans(user.id),
-    getCalorieGoal(user.id),
-  ]);
+function WeekTotals({
+  placed,
+  kcal,
+  goal,
+}: {
+  placed: number;
+  kcal: number | null;
+  goal: number | null;
+}) {
   const placedGoal =
-    goal !== null && calendar.placed > 0
-      ? weekGoal(goal, calendar.placed)
-      : null;
-  const compare =
-    placedGoal !== null ? goalCompare(calendar.kcal, placedGoal) : null;
+    goal !== null && placed > 0 ? weekGoal(goal, placed) : null;
+  const compare = placedGoal !== null ? goalCompare(kcal, placedGoal) : null;
 
   return (
-    <PageMain>
-      <PageTitle>Calendar</PageTitle>
-      <div className={styles.weekNav}>
-        <Link
-          className={styles.weekLink}
-          href={`/calendar?week=${calendar.previous}`}
-        >
-          Previous week
-        </Link>
-        <p className={styles.weekRange}>
-          {calendar.days[0]?.label} – {calendar.days[6]?.label}
-        </p>
-        <Link
-          className={styles.weekLink}
-          href={`/calendar?week=${calendar.next}`}
-        >
-          Next week
-        </Link>
-      </div>
-      {plans.length === 0 ? (
-        <p className={styles.note}>
-          <Link href="/days">Save a day plan</Link> first.
-        </p>
-      ) : null}
-      <ul className={styles.list}>
-        {calendar.days.map((day) => (
-          <DayCard
-            day={day}
-            week={calendar.start}
-            plans={plans}
-            goal={goal}
-            key={day.date}
-          />
-        ))}
-      </ul>
-      {calendar.placed === 0 ? (
+    <>
+      {placed === 0 ? (
         <p className={styles.note}>No day plans are placed this week.</p>
       ) : (
         <div className={styles.totalCard}>
           <p className={styles.totalLabel}>Week total</p>
-          <p className={styles.totalEnergy}>{formatKcal(calendar.kcal)}</p>
+          <p className={styles.totalEnergy}>{formatKcal(kcal)}</p>
         </div>
       )}
       {goal === null ? (
@@ -195,7 +235,7 @@ async function CalendarView({
           Save a daily calorie goal on <Link href="/tdee">TDEE</Link> to compare
           this week.
         </p>
-      ) : calendar.placed === 0 ? (
+      ) : placed === 0 ? (
         <p className={styles.goalNote}>
           Daily goal {formatKcal(goal)}. Place day plans to compare the week
           total.
@@ -203,8 +243,8 @@ async function CalendarView({
       ) : (
         <section className={styles.goalCard}>
           <p className={styles.totalLabel}>
-            Goal for {calendar.placed} placed{" "}
-            {calendar.placed === 1 ? "day" : "days"} {formatKcal(placedGoal)}
+            Goal for {placed} placed {placed === 1 ? "day" : "days"}{" "}
+            {formatKcal(placedGoal)}
           </p>
           {compare ? (
             <p className={styles.goalNote}>{weekMessage(compare)}</p>
@@ -215,6 +255,156 @@ async function CalendarView({
           )}
         </section>
       )}
+    </>
+  );
+}
+
+async function CalendarView({
+  searchParams,
+}: Pick<PageProps<"/calendar">, "searchParams">) {
+  await connection();
+  const user = await requireUser();
+  const params = await searchParams;
+  const view = parseCalendarView(firstQueryValue(params.view) ?? "");
+  const requestedDate = parseCalendarDate(firstQueryValue(params.date) ?? "");
+  const requestedWeek = parseCalendarDate(firstQueryValue(params.week) ?? "");
+  const today = todayDate();
+  const focus = requestedDate ?? requestedWeek ?? today;
+  const week = weekStart(focus);
+  const [plans, goal, calendarWeek, calendarDay, calendarMonth] =
+    await Promise.all([
+      listDayPlans(user.id),
+      getCalorieGoal(user.id),
+      getCalendarWeek(user.id, week),
+      view === "day" ? getCalendarDay(user.id, focus) : Promise.resolve(null),
+      view === "month"
+        ? getCalendarMonth(user.id, focus)
+        : Promise.resolve(null),
+    ]);
+
+  const previousHref =
+    view === "day"
+      ? calendarHref("day", addDays(focus, -1))
+      : view === "month"
+        ? calendarHref("month", calendarMonth?.previous ?? focus)
+        : `/calendar?week=${calendarWeek.previous}`;
+  const nextHref =
+    view === "day"
+      ? calendarHref("day", addDays(focus, 1))
+      : view === "month"
+        ? calendarHref("month", calendarMonth?.next ?? focus)
+        : `/calendar?week=${calendarWeek.next}`;
+  const previousLabel =
+    view === "day"
+      ? "Previous day"
+      : view === "month"
+        ? "Previous month"
+        : "Previous week";
+  const nextLabel =
+    view === "day" ? "Next day" : view === "month" ? "Next month" : "Next week";
+  const periodLabel =
+    view === "day"
+      ? `${calendarDay?.weekday ?? ""} ${calendarDay?.label ?? ""}`
+      : view === "month"
+        ? (calendarMonth?.label ?? "")
+        : `${calendarWeek.days[0]?.label} – ${calendarWeek.days[6]?.label}`;
+
+  return (
+    <PageMain>
+      <PageTitle>Calendar</PageTitle>
+      <div className={styles.toolbar}>
+        <nav className={styles.views} aria-label="Calendar view">
+          {(["day", "week", "month"] as const).map((item) => (
+            <Link
+              className={
+                item === view
+                  ? `${styles.viewLink} ${styles.viewLinkCurrent}`
+                  : styles.viewLink
+              }
+              href={calendarHref(item, focus)}
+              aria-current={item === view ? "page" : undefined}
+              key={item}
+            >
+              {viewLabel(item)}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <div className={styles.periodNav}>
+        <Link className={styles.periodLink} href={previousHref}>
+          {previousLabel}
+        </Link>
+        <p className={styles.periodLabel}>{periodLabel}</p>
+        <Link className={styles.periodLink} href={nextHref}>
+          {nextLabel}
+        </Link>
+      </div>
+      {plans.length === 0 ? (
+        <p className={styles.note}>
+          <Link href="/days">Save a day plan</Link> first.
+        </p>
+      ) : null}
+      {view === "day" && calendarDay ? (
+        <ul className={styles.list}>
+          <DayCard
+            day={calendarDay}
+            week={week}
+            view={view}
+            plans={plans}
+            goal={goal}
+            today={today}
+          />
+        </ul>
+      ) : null}
+      {view === "week" ? (
+        <ul className={styles.list}>
+          {calendarWeek.days.map((day) => (
+            <DayCard
+              day={day}
+              week={calendarWeek.start}
+              view={view}
+              plans={plans}
+              goal={goal}
+              today={today}
+              key={day.date}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {view === "month" && calendarMonth ? (
+        <>
+          <ul className={styles.weekdayRow}>
+            {WEEKDAYS.map((weekday) => (
+              <li className={styles.weekdayHead} key={weekday}>
+                <span className={styles.weekdayLong}>{weekday}</span>
+                <span className={styles.weekdayShort}>
+                  {weekday.slice(0, 3)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <ul className={styles.month}>
+            {calendarMonth.days.map((day: CalendarMonthDay) => (
+              <DayCard
+                day={day}
+                week={weekStart(day.date)}
+                view={view}
+                plans={plans}
+                goal={goal}
+                today={today}
+                compact
+                outside={!day.inMonth}
+                key={day.date}
+              />
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <WeekTotals
+        placed={calendarWeek.placed}
+        kcal={calendarWeek.kcal}
+        goal={goal}
+      />
     </PageMain>
   );
 }

@@ -1,14 +1,18 @@
 import {
   assignCalendarDay,
+  calendarHref,
   clearCalendarDay,
   parseCalendarDate,
+  parseCalendarView,
   weekStart,
 } from "@/src/lib/calendar";
 import { dayPlanId } from "@/src/lib/day-plans";
 import { redirectTo, requireFormUser } from "@/src/lib/http";
 
-function calendarPath(week: string) {
-  return `/calendar?week=${weekStart(week)}`;
+function calendarPath(week: string, viewValue: string, date: string | null) {
+  const view = parseCalendarView(viewValue);
+  const focus = date ?? weekStart(week);
+  return calendarHref(view, focus);
 }
 
 export async function POST(request: Request) {
@@ -20,7 +24,7 @@ export async function POST(request: Request) {
   const { user, field } = gate;
   const date = parseCalendarDate(field("date"));
   const week = parseCalendarDate(field("week")) ?? date;
-  const back = week ? calendarPath(week) : "/calendar";
+  const back = week ? calendarPath(week, field("view"), date) : "/calendar";
 
   if (!date) {
     return redirectTo(request, back);
