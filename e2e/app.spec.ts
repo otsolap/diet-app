@@ -1,7 +1,32 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { query } from "../src/lib/db";
 
 const ownerEmail = "owner@example.com";
 const ownerPassword = "twelve chars!!";
+
+function loadLocalEnv() {
+  try {
+    const text = readFileSync(".env", "utf8");
+    for (const line of text.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) {
+        continue;
+      }
+
+      const separator = trimmed.indexOf("=");
+      if (separator === -1) {
+        continue;
+      }
+
+      const key = trimmed.slice(0, separator);
+      const value = trimmed.slice(separator + 1);
+      process.env[key] ??= value;
+    }
+  } catch {
+    // CI sets DATABASE_URL on the job.
+  }
+}
 
 test.describe.configure({ mode: "serial" });
 
@@ -23,6 +48,40 @@ test("search shows the seeded food and its kilocalories", async ({ page }) => {
     page.getByRole("main").getByText("100 kcal", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("per 100 g", { exact: true })).toBeVisible();
+});
+
+test("signed-out Save on public search is disabled and links to sign-in", async ({
+  page,
+}) => {
+  const ingredientPosts: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().includes("/api/ingredients")
+    ) {
+      ingredientPosts.push(request.url());
+    }
+  });
+
+  await page.goto("/ingredients?q=oat");
+  const results = page.getByRole("main");
+  const save = results.getByRole("button", { name: "Save" });
+  await expect(save).toBeDisabled();
+  await expect(results.locator('form[action="/api/ingredients"]')).toHaveCount(
+    0,
+  );
+  await expect(results.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+
+  await save.click({ force: true });
+  expect(ingredientPosts).toEqual([]);
+
+  await results.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(ingredientPosts).toEqual([]);
 });
 
 test("signed-out visitors are sent from meals to login", async ({ page }) => {
@@ -83,6 +142,56 @@ test("owner can set up, save a food, and total a meal", async ({ page }) => {
       .locator("..")
       .getByText("100 kcal", { exact: true }),
   ).toBeVisible();
+});
+
+test("signed-in search shows matching portions only on page 1", async ({
+  page,
+}) => {
+  loadLocalEnv();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(ownerEmail);
+  await page.getByLabel("Password").fill(ownerPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/saved-ingredients");
+
+  await page.goto("/ingredients/1");
+  await page.getByRole("button", { name: "Save a portion" }).click();
+  await page.getByLabel("Name").fill("milk glass");
+  await page.getByLabel("Grams").fill("200");
+  await page.getByRole("button", { name: "Save portion" }).click();
+  await expect(page.getByRole("heading", { name: "milk glass" })).toBeVisible();
+
+  for (let index = 1; index <= 21; index += 1) {
+    const id = 1000 + index;
+    const name = `Milk item ${String(index).padStart(2, "0")}`;
+    await query(
+      `INSERT INTO fineli_food (id, name_en, name_fi, name_sv)
+       VALUES ($1, $2, $2, $2)
+       ON CONFLICT (id) DO UPDATE
+       SET name_en = EXCLUDED.name_en,
+           name_fi = EXCLUDED.name_fi,
+           name_sv = EXCLUDED.name_sv`,
+      [id, name],
+    );
+    await query(
+      `INSERT INTO fineli_component_value (food_id, component, value)
+       VALUES ($1, 'ENERC', 418.4)
+       ON CONFLICT (food_id, component) DO UPDATE
+       SET value = EXCLUDED.value`,
+      [id],
+    );
+  }
+
+  await page.goto("/ingredients?q=milk");
+  await expect(page.getByText("Page 1 of 2")).toBeVisible();
+  await expect(page.getByRole("link", { name: /milk glass/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Milk item 01/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(/\/ingredients\?q=milk&page=2/);
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Milk item 21/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /milk glass/ })).toHaveCount(0);
 });
 
 function slotSection(page: Page, name: string) {
