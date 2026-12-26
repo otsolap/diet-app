@@ -6,7 +6,8 @@ import { isMainNavActive } from "@/src/lib/path";
 import { mainNav } from "@/src/lib/site";
 import styles from "./mobile-nav.module.css";
 
-const TABS = mainNav;
+const BOTTOM_NAV_LIMIT = 5;
+const TABS = mainNav.slice(0, BOTTOM_NAV_LIMIT);
 
 function SearchIcon() {
   return (
