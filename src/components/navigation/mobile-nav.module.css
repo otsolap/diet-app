@@ -23,14 +23,14 @@
 	align-items: center;
 	gap: 0.15rem;
 	padding: 0.65rem 0 0.4rem;
-	color: var(--color-primary-light);
+	color: var(--color-white);
 	font-size: 0.75rem;
 	font-weight: 600;
 	text-decoration-line: none;
 }
 
 .linkActive {
-	color: var(--color-secondary);
+	color: var(--color-secondary-light);
 }
 
 .icon {
