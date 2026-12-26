@@ -24,23 +24,55 @@ function loadLocalEnv() {
   }
 }
 
+function isConcurrentSchemaError(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "23505" &&
+    "constraint" in error &&
+    error.constraint === "pg_type_typname_nsp_index"
+  );
+}
+
+async function queryReady(text: string, values: unknown[] = []) {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      return await query(text, values);
+    } catch (error) {
+      lastError = error;
+      if (!isConcurrentSchemaError(error) || attempt === 7) {
+        throw error;
+      }
+
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50 * (attempt + 1));
+      });
+    }
+  }
+
+  throw lastError;
+}
+
 export default async function globalSetup() {
   loadLocalEnv();
-  await query("DELETE FROM meal_item");
-  await query("DELETE FROM meal");
-  await query("DELETE FROM portion");
-  await query("DELETE FROM saved_ingredient");
-  await query("DELETE FROM sessions");
-  await query("DELETE FROM invites");
-  await query("DELETE FROM users");
-  await query("DELETE FROM fineli_component_value");
-  await query("DELETE FROM fineli_food");
+  await queryReady("DELETE FROM meal_item");
+  await queryReady("DELETE FROM meal");
+  await queryReady("DELETE FROM portion");
+  await queryReady("DELETE FROM saved_ingredient");
+  await queryReady("DELETE FROM sessions");
+  await queryReady("DELETE FROM invites");
+  await queryReady("DELETE FROM users");
+  await queryReady("DELETE FROM fineli_component_value");
+  await queryReady("DELETE FROM fineli_food");
 
-  await query(
+  await queryReady(
     `INSERT INTO fineli_food (id, name_en, name_fi, name_sv)
      VALUES (1, 'Oat flakes', 'Kaurahiutale', 'Havregryn')`,
   );
-  await query(
+  await queryReady(
     `INSERT INTO fineli_component_value (food_id, component, value)
      VALUES
        (1, 'ENERC', 418.4),
