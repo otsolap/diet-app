@@ -8,6 +8,7 @@ export const mainNav = [
   { href: "/ingredients", title: "Search", tab: "search" },
   { href: "/saved-ingredients", title: "Ingredients", tab: "ingredients" },
   { href: "/meals", title: "Meals", tab: "meals" },
+  { href: "/days", title: "Days", tab: "days" },
   { href: "/tdee", title: "TDEE", tab: "tdee" },
 ] as const;
 
