@@ -96,35 +96,24 @@ async function main() {
   try {
     execFileSync("unzip", ["-q", "-o", zip, "-d", dir], { stdio: "pipe" });
 
-    const english = readTable(dir, "foodname_EN.csv");
-    const finnish = readTable(dir, "foodname_FI.csv");
-    const swedish = readTable(dir, "foodname_SV.csv");
+    const nameFiles = [
+      { file: "foodname_EN.csv", key: "en", lang: "EN" },
+      { file: "foodname_FI.csv", key: "fi", lang: "FI" },
+      { file: "foodname_SV.csv", key: "sv", lang: "SV" },
+    ] as const;
+    const names = new Map<number, NameRow>();
+    for (const nameFile of nameFiles) {
+      const table = readTable(dir, nameFile.file);
+      expectHeader(table.header, ["FOODID", "FOODNAME", "LANG"], nameFile.file);
+      addNames(names, table.rows, nameFile.key, nameFile.lang);
+    }
+
     const values = readTable(dir, "component_value.csv");
-    expectHeader(
-      english.header,
-      ["FOODID", "FOODNAME", "LANG"],
-      "foodname_EN.csv",
-    );
-    expectHeader(
-      finnish.header,
-      ["FOODID", "FOODNAME", "LANG"],
-      "foodname_FI.csv",
-    );
-    expectHeader(
-      swedish.header,
-      ["FOODID", "FOODNAME", "LANG"],
-      "foodname_SV.csv",
-    );
     expectHeader(
       values.header,
       ["FOODID", "EUFDNAME", "BESTLOC", "ACQTYPE", "METHTYPE", "METHIND"],
       "component_value.csv",
     );
-
-    const names = new Map<number, NameRow>();
-    addNames(names, english.rows, "en", "EN");
-    addNames(names, finnish.rows, "fi", "FI");
-    addNames(names, swedish.rows, "sv", "SV");
 
     const classes = readTable(dir, "fuclass_EN.csv");
     const foodRows = readTable(dir, "food.csv");

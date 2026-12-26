@@ -80,6 +80,67 @@ function viewLabel(view: CalendarView) {
   return "Week";
 }
 
+function CalendarFields({
+  intent,
+  date,
+  week,
+  view,
+}: {
+  intent: string;
+  date: string;
+  week: string;
+  view: CalendarView;
+}) {
+  return (
+    <>
+      <input type="hidden" name="intent" value={intent} />
+      <input type="hidden" name="date" value={date} />
+      <input type="hidden" name="week" value={week} />
+      <input type="hidden" name="view" value={view} />
+    </>
+  );
+}
+
+function periodNav(
+  view: CalendarView,
+  focus: string,
+  week: {
+    previous: string;
+    next: string;
+    days: CalendarDay[];
+  },
+  month: { previous: string; next: string; label: string } | null,
+  day: CalendarDay | null,
+) {
+  if (view === "day") {
+    return {
+      previousHref: calendarHref("day", addDays(focus, -1)),
+      nextHref: calendarHref("day", addDays(focus, 1)),
+      previousLabel: "Previous day",
+      nextLabel: "Next day",
+      periodLabel: `${day?.weekday ?? ""} ${day?.label ?? ""}`,
+    };
+  }
+
+  if (view === "month") {
+    return {
+      previousHref: calendarHref("month", month?.previous ?? focus),
+      nextHref: calendarHref("month", month?.next ?? focus),
+      previousLabel: "Previous month",
+      nextLabel: "Next month",
+      periodLabel: month?.label ?? "",
+    };
+  }
+
+  return {
+    previousHref: `/calendar?week=${week.previous}`,
+    nextHref: `/calendar?week=${week.next}`,
+    previousLabel: "Previous week",
+    nextLabel: "Next week",
+    periodLabel: `${week.days[0]?.label} – ${week.days[6]?.label}`,
+  };
+}
+
 function DayCard({
   day,
   week,
@@ -151,10 +212,12 @@ function DayCard({
           {compact ? null : (
             <>
               <form method="post" action="/api/calendar">
-                <input type="hidden" name="intent" value="clear" />
-                <input type="hidden" name="date" value={day.date} />
-                <input type="hidden" name="week" value={week} />
-                <input type="hidden" name="view" value={view} />
+                <CalendarFields
+                  intent="clear"
+                  date={day.date}
+                  week={week}
+                  view={view}
+                />
                 <button className={styles.clear} type="submit">
                   Clear
                 </button>
@@ -164,10 +227,12 @@ function DayCard({
                 method="post"
                 action="/api/calendar"
               >
-                <input type="hidden" name="intent" value="copy" />
-                <input type="hidden" name="date" value={day.date} />
-                <input type="hidden" name="week" value={week} />
-                <input type="hidden" name="view" value={view} />
+                <CalendarFields
+                  intent="copy"
+                  date={day.date}
+                  week={week}
+                  view={view}
+                />
                 <label className={styles.fieldLabel}>
                   Copy to date
                   <input
@@ -186,10 +251,12 @@ function DayCard({
                 method="post"
                 action="/api/calendar"
               >
-                <input type="hidden" name="intent" value="repeat" />
-                <input type="hidden" name="date" value={day.date} />
-                <input type="hidden" name="week" value={week} />
-                <input type="hidden" name="view" value={view} />
+                <CalendarFields
+                  intent="repeat"
+                  date={day.date}
+                  week={week}
+                  view={view}
+                />
                 <p className={styles.note}>
                   Repeat across a range, extra dates, or both.
                 </p>
@@ -236,10 +303,12 @@ function DayCard({
           method="post"
           action="/api/calendar"
         >
-          <input type="hidden" name="intent" value="assign" />
-          <input type="hidden" name="date" value={day.date} />
-          <input type="hidden" name="week" value={week} />
-          <input type="hidden" name="view" value={view} />
+          <CalendarFields
+            intent="assign"
+            date={day.date}
+            week={week}
+            view={view}
+          />
           <label className={foodStyles.field}>
             <span className={foodStyles.srOnly}>Day plan</span>
             <select
@@ -340,32 +409,8 @@ async function CalendarView({
         : Promise.resolve(null),
     ]);
 
-  const previousHref =
-    view === "day"
-      ? calendarHref("day", addDays(focus, -1))
-      : view === "month"
-        ? calendarHref("month", calendarMonth?.previous ?? focus)
-        : `/calendar?week=${calendarWeek.previous}`;
-  const nextHref =
-    view === "day"
-      ? calendarHref("day", addDays(focus, 1))
-      : view === "month"
-        ? calendarHref("month", calendarMonth?.next ?? focus)
-        : `/calendar?week=${calendarWeek.next}`;
-  const previousLabel =
-    view === "day"
-      ? "Previous day"
-      : view === "month"
-        ? "Previous month"
-        : "Previous week";
-  const nextLabel =
-    view === "day" ? "Next day" : view === "month" ? "Next month" : "Next week";
-  const periodLabel =
-    view === "day"
-      ? `${calendarDay?.weekday ?? ""} ${calendarDay?.label ?? ""}`
-      : view === "month"
-        ? (calendarMonth?.label ?? "")
-        : `${calendarWeek.days[0]?.label} – ${calendarWeek.days[6]?.label}`;
+  const { previousHref, nextHref, previousLabel, nextLabel, periodLabel } =
+    periodNav(view, focus, calendarWeek, calendarMonth, calendarDay);
 
   return (
     <PageMain>

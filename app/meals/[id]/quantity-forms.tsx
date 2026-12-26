@@ -1,6 +1,25 @@
 import type { MealLine } from "@/src/lib/meals";
 import styles from "../meals.module.css";
 
+function QuantityFields({
+  mealIdValue,
+  itemId,
+  direction,
+}: {
+  mealIdValue: string;
+  itemId: string;
+  direction: "down" | "set" | "up";
+}) {
+  return (
+    <>
+      <input type="hidden" name="intent" value="quantity" />
+      <input type="hidden" name="mealId" value={mealIdValue} />
+      <input type="hidden" name="itemId" value={itemId} />
+      <input type="hidden" name="direction" value={direction} />
+    </>
+  );
+}
+
 export function QuantityForms({
   mealIdValue,
   line,
@@ -11,10 +30,11 @@ export function QuantityForms({
   return (
     <div className={styles.stepper}>
       <form className={styles.step} method="post" action="/api/meals">
-        <input type="hidden" name="intent" value="quantity" />
-        <input type="hidden" name="mealId" value={mealIdValue} />
-        <input type="hidden" name="itemId" value={line.id} />
-        <input type="hidden" name="direction" value="down" />
+        <QuantityFields
+          mealIdValue={mealIdValue}
+          itemId={line.id}
+          direction="down"
+        />
         <button
           className={styles.stepButton}
           type="submit"
@@ -25,10 +45,11 @@ export function QuantityForms({
         </button>
       </form>
       <form className={styles.set} method="post" action="/api/meals">
-        <input type="hidden" name="intent" value="quantity" />
-        <input type="hidden" name="mealId" value={mealIdValue} />
-        <input type="hidden" name="itemId" value={line.id} />
-        <input type="hidden" name="direction" value="set" />
+        <QuantityFields
+          mealIdValue={mealIdValue}
+          itemId={line.id}
+          direction="set"
+        />
         <input
           className={styles.quantity}
           name="quantity"
@@ -42,10 +63,11 @@ export function QuantityForms({
         />
       </form>
       <form className={styles.step} method="post" action="/api/meals">
-        <input type="hidden" name="intent" value="quantity" />
-        <input type="hidden" name="mealId" value={mealIdValue} />
-        <input type="hidden" name="itemId" value={line.id} />
-        <input type="hidden" name="direction" value="up" />
+        <QuantityFields
+          mealIdValue={mealIdValue}
+          itemId={line.id}
+          direction="up"
+        />
         <button
           className={styles.stepButton}
           type="submit"

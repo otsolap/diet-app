@@ -73,6 +73,13 @@ export function portionGrams(value: string) {
   return grams;
 }
 
+function hitsFromRows(rows: PortionRow[]) {
+  return rows.flatMap((row) => {
+    const hit = hitFromRow(row);
+    return hit ? [hit] : [];
+  });
+}
+
 function hitFromRow(row: PortionRow): PortionHit | null {
   const grams = Number(row.grams);
   if (!row.food_name || !Number.isFinite(grams) || grams <= 0) {
@@ -147,10 +154,7 @@ export async function searchPortions(userId: string, term: string) {
     [userId, trimmed],
   );
 
-  return result.rows.flatMap((row) => {
-    const hit = hitFromRow(row);
-    return hit ? [hit] : [];
-  });
+  return hitsFromRows(result.rows);
 }
 
 export async function listPortions(userId: string) {
@@ -161,10 +165,7 @@ export async function listPortions(userId: string) {
     [userId],
   );
 
-  return result.rows.flatMap((row) => {
-    const hit = hitFromRow(row);
-    return hit ? [hit] : [];
-  });
+  return hitsFromRows(result.rows);
 }
 
 export async function getPortion(

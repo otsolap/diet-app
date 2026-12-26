@@ -223,16 +223,13 @@ async function TdeeCalculator({
               <input type="hidden" name="offset" value="0" />
               <Button>Save TDEE</Button>
             </form>
-            <form method="post" action="/api/tdee">
-              <HiddenInputs input={input} />
-              <input type="hidden" name="offset" value="300" />
-              <Button variant="secondary">Save TDEE − 300 kcal</Button>
-            </form>
-            <form method="post" action="/api/tdee">
-              <HiddenInputs input={input} />
-              <input type="hidden" name="offset" value="500" />
-              <Button variant="secondary">Save TDEE − 500 kcal</Button>
-            </form>
+            {[300, 500].map((offset) => (
+              <form key={offset} method="post" action="/api/tdee">
+                <HiddenInputs input={input} />
+                <input type="hidden" name="offset" value={String(offset)} />
+                <Button variant="secondary">Save TDEE − {offset} kcal</Button>
+              </form>
+            ))}
           </div>
         </section>
       ) : null}
