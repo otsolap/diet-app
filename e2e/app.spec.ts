@@ -242,6 +242,15 @@ function dayCard(page: Page, weekday: string) {
   });
 }
 
+function calendarDateLabel(isoDate: string) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 async function addMealToSlot(page: Page, slot: string) {
   const section = slotSection(page, slot);
   await section
@@ -289,6 +298,11 @@ test("signed-in user can place day plans on a week calendar", async ({
 
   await page.goto("/calendar");
   await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Week",
+    }),
+  ).toHaveAttribute("aria-current", "page");
   const weekRange = await page
     .locator("p")
     .filter({ hasText: "–" })
@@ -355,6 +369,95 @@ test("signed-in user can place day plans on a week calendar", async ({
       .getByText("Week total")
       .locator("..")
       .getByText("300 kcal", { exact: true }),
+  ).toBeVisible();
+});
+
+test("signed-in user can place and clear a plan in day view", async ({
+  page,
+}) => {
+  await page.goto("/calendar?view=day&date=2026-12-21");
+  if (page.url().includes("/login")) {
+    await page.getByLabel("Email").fill(ownerEmail);
+    await page.getByLabel("Password").fill(ownerPassword);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/saved-ingredients");
+    await page.goto("/calendar?view=day&date=2026-12-21");
+  }
+
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Day",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByText(`Monday ${calendarDateLabel("2026-12-21")}`),
+  ).toBeVisible();
+  await expect(dayCard(page, "Monday")).toHaveCount(1);
+  await expect(dayCard(page, "Tuesday")).toHaveCount(0);
+
+  const monday = dayCard(page, "Monday");
+  if (await monday.getByRole("button", { name: "Clear" }).isVisible()) {
+    await monday.getByRole("button", { name: "Clear" }).click();
+    await expect(monday.getByText("No day plan.")).toBeVisible();
+  }
+
+  await monday
+    .getByLabel("Day plan")
+    .selectOption({ label: "Weekday (100 kcal)" });
+  await monday.getByRole("button", { name: "Place day plan" }).click();
+  await expect(monday.getByRole("link", { name: "Weekday" })).toBeVisible();
+  await expect(monday.getByText("100 kcal", { exact: true })).toBeVisible();
+
+  await monday.getByRole("button", { name: "Clear" }).click();
+  await expect(monday.getByText("No day plan.")).toBeVisible();
+
+  await monday
+    .getByLabel("Day plan")
+    .selectOption({ label: "Weekday (100 kcal)" });
+  await monday.getByRole("button", { name: "Place day plan" }).click();
+  await expect(monday.getByRole("link", { name: "Weekday" })).toBeVisible();
+  await expect(monday.getByText("100 kcal", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/calendar\?view=day&date=2026-12-21/);
+});
+
+test("signed-in user can open a month date in day view", async ({ page }) => {
+  await page.goto("/calendar?view=month&date=2026-12-01");
+  if (page.url().includes("/login")) {
+    await page.getByLabel("Email").fill(ownerEmail);
+    await page.getByLabel("Password").fill(ownerPassword);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/saved-ingredients");
+    await page.goto("/calendar?view=month&date=2026-12-01");
+  }
+
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Month",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("December 2026")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Previous month" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next month" })).toBeVisible();
+  const weekdayRow = page.getByRole("main").getByRole("list").first();
+  await expect(weekdayRow.getByText("Monday", { exact: true })).toBeVisible();
+  await expect(weekdayRow.getByText("Sunday", { exact: true })).toBeVisible();
+  const mondayLabel = calendarDateLabel("2026-12-21");
+  await expect(
+    page
+      .locator("ul")
+      .filter({ has: page.getByRole("link", { name: mondayLabel }) })
+      .locator("li"),
+  ).toHaveCount(35);
+
+  await page.getByRole("link", { name: mondayLabel }).click();
+  await expect(page).toHaveURL(/\/calendar\?view=day&date=2026-12-21/);
+  await expect(page.getByText(`Monday ${mondayLabel}`)).toBeVisible();
+  await expect(
+    dayCard(page, "Monday").getByRole("link", { name: "Weekday" }),
   ).toBeVisible();
 });
 
