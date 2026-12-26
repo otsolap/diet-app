@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { query } from "../src/lib/db";
 
 const ownerEmail = "owner@example.com";
 const ownerPassword = "twelve chars!!";
+const longEmail = "otsolappalainen@gmail.com";
 const mobileViewport = { width: 390, height: 844 };
 const desktopViewport = { width: 1280, height: 720 };
 const bottomBarLinks = [
@@ -12,6 +15,56 @@ const bottomBarLinks = [
   "Calendar",
 ] as const;
 const menuLinks = [...bottomBarLinks, "TDEE", "About"] as const;
+
+function loadLocalEnv() {
+  try {
+    const text = readFileSync(".env", "utf8");
+    for (const line of text.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) {
+        continue;
+      }
+
+      const separator = trimmed.indexOf("=");
+      if (separator === -1) {
+        continue;
+      }
+
+      const key = trimmed.slice(0, separator);
+      const value = trimmed.slice(separator + 1);
+      process.env[key] ??= value;
+    }
+  } catch {
+    // CI sets DATABASE_URL on the job.
+  }
+}
+
+async function setOwnerEmail(email: string) {
+  loadLocalEnv();
+  await query("UPDATE users SET email = $1 WHERE email = $2 OR email = $3", [
+    email,
+    ownerEmail,
+    longEmail,
+  ]);
+}
+
+function visibleHeaderLogout(page: Page) {
+  return page
+    .getByRole("banner")
+    .getByRole("button", { name: "Log out" })
+    .filter({ visible: true });
+}
+
+function visibleHeaderSignIn(page: Page) {
+  return page
+    .getByRole("banner")
+    .getByRole("link", { name: "Sign in" })
+    .filter({ visible: true });
+}
+
+function visibleHeaderEmail(page: Page, email: string) {
+  return page.getByRole("banner").getByTitle(email).filter({ visible: true });
+}
 
 async function signInOwner(page: Page) {
   await page.goto("/login");
@@ -194,4 +247,91 @@ test("signed-in menu keeps TDEE, About, and Log out reachable", async ({
     .click();
   await page.goto("/meals");
   await expect(page).toHaveURL(/\/login\?error=signedout/);
+});
+
+test("signed-out mobile header still shows Sign in", async ({ page }) => {
+  await page.setViewportSize(mobileViewport);
+  await page.goto("/about");
+
+  await expect(visibleHeaderSignIn(page)).toBeVisible();
+  await expect(visibleHeaderLogout(page)).toHaveCount(0);
+});
+
+test("signed-in mobile header shows Log out", async ({ page }) => {
+  await signInOwner(page);
+  await page.setViewportSize(mobileViewport);
+  await page.goto("/about");
+
+  await expect(visibleHeaderEmail(page, ownerEmail)).toBeVisible();
+  await expect(visibleHeaderLogout(page)).toHaveCount(1);
+  await expect(visibleHeaderLogout(page)).toBeVisible();
+  await expect(visibleHeaderSignIn(page)).toHaveCount(0);
+});
+
+test("a long email does not break the signed-in mobile header", async ({
+  page,
+}) => {
+  await signInOwner(page);
+  await setOwnerEmail(longEmail);
+
+  try {
+    await page.setViewportSize(mobileViewport);
+    await page.goto("/about");
+
+    const header = page.getByRole("banner");
+    const email = visibleHeaderEmail(page, longEmail);
+    const logout = visibleHeaderLogout(page);
+    await expect(email).toBeVisible();
+    await expect(email).toHaveCSS("overflow", "hidden");
+    await expect(email).toHaveCSS("text-overflow", "ellipsis");
+    await expect(email).toHaveCSS("white-space", "nowrap");
+    await expect(logout).toBeVisible();
+
+    const emailBox = await email.boundingBox();
+    const logoutBox = await logout.boundingBox();
+    const headerBox = await header.boundingBox();
+    expect(emailBox).not.toBeNull();
+    expect(logoutBox).not.toBeNull();
+    expect(headerBox).not.toBeNull();
+    expect(emailBox!.width).toBeLessThanOrEqual(96);
+    expect(logoutBox!.x + logoutBox!.width).toBeLessThanOrEqual(390);
+    expect(headerBox!.x + headerBox!.width).toBeLessThanOrEqual(390);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+
+    await logout.click();
+    await page.goto("/about");
+    await expect(visibleHeaderSignIn(page)).toBeVisible();
+  } finally {
+    await setOwnerEmail(ownerEmail);
+  }
+});
+
+test("header Log out signs the user out on mobile", async ({ page }) => {
+  await signInOwner(page);
+  await page.setViewportSize(mobileViewport);
+  await page.goto("/about");
+
+  await visibleHeaderLogout(page).click();
+  await expect(visibleHeaderSignIn(page)).toBeVisible();
+  await page.goto("/meals");
+  await expect(page).toHaveURL(/\/login\?error=signedout/);
+});
+
+test("desktop signed-in header still shows the account controls", async ({
+  page,
+}) => {
+  await signInOwner(page);
+  await page.setViewportSize(desktopViewport);
+  await page.goto("/about");
+
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  await expect(nav.getByText(ownerEmail)).toBeVisible();
+  await expect(nav.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect(visibleHeaderLogout(page)).toHaveCount(0);
 });
