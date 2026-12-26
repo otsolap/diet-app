@@ -212,6 +212,116 @@ test("signed-out menu keeps TDEE, About, and Sign in reachable", async ({
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
+async function expectFocusInsideMenu(page: Page) {
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu).toBeVisible();
+  expect(
+    await menu.evaluate((dialog) => dialog.contains(document.activeElement)),
+  ).toBe(true);
+}
+
+async function expectMenuButtonFocused(page: Page) {
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeFocused();
+}
+
+test("open menu covers the mobile bottom bar and Meals does not navigate", async ({
+  page,
+}) => {
+  await page.setViewportSize(mobileViewport);
+  await page.goto("/about");
+
+  const meals = page
+    .getByRole("navigation", { name: "Mobile" })
+    .getByRole("link", { name: "Meals" });
+  const box = await meals.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) {
+    return;
+  }
+
+  await openMenu(page);
+
+  const covered = await page.evaluate(
+    ({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit?.closest("a")?.textContent?.includes("Meals") ?? false;
+    },
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  expect(covered).toBe(false);
+
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL("/about");
+  await expect(page.getByRole("heading", { name: "Who am I?" })).toBeVisible();
+});
+
+test("opening the menu moves focus into the dialog", async ({ page }) => {
+  await page.setViewportSize(mobileViewport);
+  await page.goto("/about");
+  await openMenu(page);
+  await expect(page.getByRole("button", { name: "Close menu" })).toBeFocused();
+  await expectFocusInsideMenu(page);
+
+  await page.getByRole("button", { name: "Close menu" }).click();
+  await page.setViewportSize(desktopViewport);
+  await page.goto("/about");
+  await openMenu(page);
+  await expect(page.getByRole("button", { name: "Close menu" })).toBeFocused();
+  await expectFocusInsideMenu(page);
+});
+
+test("Tab and Shift+Tab stay inside the open menu", async ({ page }) => {
+  await page.setViewportSize(mobileViewport);
+  await page.goto("/about");
+  const menu = await openMenu(page);
+  const close = menu.getByRole("button", { name: "Close menu" });
+  await expect(close).toBeFocused();
+
+  for (let step = 0; step < 16; step += 1) {
+    await page.keyboard.press("Tab");
+    await expectFocusInsideMenu(page);
+    if (await close.evaluate((button) => button === document.activeElement)) {
+      break;
+    }
+  }
+  await expect(close).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expectFocusInsideMenu(page);
+  await expect(close).not.toBeFocused();
+
+  for (let step = 0; step < 16; step += 1) {
+    await page.keyboard.press("Shift+Tab");
+    await expectFocusInsideMenu(page);
+    if (await close.evaluate((button) => button === document.activeElement)) {
+      break;
+    }
+  }
+  await expect(close).toBeFocused();
+});
+
+test("Close, backdrop click, and Escape return focus to the menu button", async ({
+  page,
+}) => {
+  await page.setViewportSize(mobileViewport);
+  await page.goto("/about");
+
+  await openMenu(page);
+  await page.getByRole("button", { name: "Close menu" }).click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+  await expectMenuButtonFocused(page);
+
+  await openMenu(page);
+  await page.mouse.click(12, 420);
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+  await expectMenuButtonFocused(page);
+
+  await openMenu(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+  await expectMenuButtonFocused(page);
+});
+
 test("signed-in menu keeps TDEE, About, and Log out reachable", async ({
   page,
 }) => {
