@@ -177,7 +177,8 @@
 	font-weight: 700;
 }
 
-.select {
+.select,
+.dateInput {
 	width: 100%;
 	height: 2.75rem;
 	padding: 0 var(--spacing-three-quarters);
@@ -188,10 +189,28 @@
 	font-family: inherit;
 }
 
-.assignForm {
+.dateInput {
+	color-scheme: dark;
+}
+
+.dateInput::placeholder {
+	color: var(--color-tertiary-light);
+}
+
+.assignForm,
+.copyForm {
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-single);
+}
+
+.fieldLabel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-half);
+	color: var(--color-white);
+	font-size: 0.875rem;
+	font-weight: 600;
 }
 
 .assign {
