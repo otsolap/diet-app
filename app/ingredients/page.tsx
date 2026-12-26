@@ -30,7 +30,7 @@ async function viewerFoods(term: string) {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return { savedIds: new Set<number>(), portions: [] };
+      return { signedIn: false, savedIds: new Set<number>(), portions: [] };
     }
 
     const [savedIds, portions] = await Promise.all([
@@ -39,11 +39,12 @@ async function viewerFoods(term: string) {
     ]);
 
     return {
+      signedIn: true,
       savedIds: new Set(savedIds),
       portions: portions.map(portionEntry),
     };
   } catch {
-    return { savedIds: new Set<number>(), portions: [] };
+    return { signedIn: false, savedIds: new Set<number>(), portions: [] };
   }
 }
 
@@ -64,8 +65,8 @@ async function FoodSearch({
   const viewer =
     term && !error
       ? await viewerFoods(term)
-      : { savedIds: new Set<number>(), portions: [] };
-  const rows = [...foods, ...viewer.portions];
+      : { signedIn: false, savedIds: new Set<number>(), portions: [] };
+  const rows = page === 1 ? [...foods, ...viewer.portions] : foods;
 
   return (
     <PageMain>
@@ -110,6 +111,7 @@ async function FoodSearch({
           <FoodList
             foods={rows}
             savedIds={viewer.savedIds}
+            signedIn={viewer.signedIn}
             returnTo={term ? pageHref(term, page) : undefined}
           />
           <FoodPages term={term} page={page} pageCount={pageCount} />

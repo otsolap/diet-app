@@ -241,8 +241,10 @@ async function main() {
       return { id, component, value: componentValue(row[2]) };
     });
 
+    const packageFoodIds = foods.map((food) => food.id);
+
     await withTransaction(async (sql) => {
-      await sql("TRUNCATE fineli_component_value, fineli_release");
+      await sql("TRUNCATE fineli_release");
       await sql(
         `INSERT INTO fineli_food_use_class (code, name, parent_code, parent_name)
          SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[])
@@ -285,7 +287,12 @@ async function main() {
            AND NOT EXISTS (
              SELECT 1 FROM meal_item WHERE meal_item.food_id = fineli_food.id
            )`,
-        [foods.map((food) => food.id)],
+        [packageFoodIds],
+      );
+      await sql(
+        `DELETE FROM fineli_component_value
+         WHERE food_id = ANY($1::int[])`,
+        [packageFoodIds],
       );
 
       for (let index = 0; index < componentRows.length; index += VALUE_BATCH) {
@@ -302,11 +309,16 @@ async function main() {
         );
       }
 
-      await sql("DELETE FROM fineli_food_unit");
-      await sql("DELETE FROM fineli_unit");
+      await sql(
+        `DELETE FROM fineli_food_unit
+         WHERE food_id = ANY($1::int[])`,
+        [packageFoodIds],
+      );
       await sql(
         `INSERT INTO fineli_unit (code, name)
-         SELECT * FROM UNNEST($1::text[], $2::text[])`,
+         SELECT * FROM UNNEST($1::text[], $2::text[])
+         ON CONFLICT (code) DO UPDATE
+         SET name = EXCLUDED.name`,
         [
           usedUnitCodes,
           usedUnitCodes.map((code) => unitNameByCode.get(code) ?? code),
@@ -321,6 +333,13 @@ async function main() {
           portionRows.map((row) => row.code),
           portionRows.map((row) => row.grams),
         ],
+      );
+      await sql(
+        `DELETE FROM fineli_unit
+         WHERE NOT EXISTS (
+           SELECT 1 FROM fineli_food_unit
+           WHERE fineli_food_unit.code = fineli_unit.code
+         )`,
       );
 
       await sql("INSERT INTO fineli_release (release) VALUES ($1)", [RELEASE]);

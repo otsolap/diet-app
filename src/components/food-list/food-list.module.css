@@ -78,8 +78,36 @@
 	font-weight: 600;
 }
 
+.save:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
+.saveSignedOut {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: var(--spacing-half);
+}
+
+.signIn {
+	flex-shrink: 0;
+	color: var(--color-secondary);
+	font-weight: 700;
+}
+
 .save:hover,
 .save:focus-visible {
+	color: var(--color-secondary-light);
+}
+
+.save:disabled:hover,
+.save:disabled:focus-visible {
+	color: var(--color-secondary);
+}
+
+.signIn:hover,
+.signIn:focus-visible {
 	color: var(--color-secondary-light);
 }
 

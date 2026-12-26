@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatKcal } from "@/src/lib/format";
 import type { FoodListEntry } from "@/src/lib/food-list";
 import { FoodGroups } from "./food-groups";
@@ -22,10 +23,12 @@ function searchDetail(food: FoodListEntry) {
 export function FoodList({
   foods,
   savedIds,
+  signedIn = false,
   returnTo,
 }: {
   foods: FoodListEntry[];
   savedIds?: ReadonlySet<number>;
+  signedIn?: boolean;
   returnTo?: string;
 }) {
   return (
@@ -39,7 +42,7 @@ export function FoodList({
             <FoodRow food={food} detail={searchDetail(food)} />
             {food.kind === "portion" ? null : saved ? (
               <span className={styles.savedMark}>Saved</span>
-            ) : (
+            ) : signedIn ? (
               <form method="post" action="/api/ingredients">
                 <input type="hidden" name="foodId" value={food.id} />
                 {returnTo ? (
@@ -49,6 +52,15 @@ export function FoodList({
                   Save
                 </button>
               </form>
+            ) : (
+              <span className={styles.saveSignedOut}>
+                <button className={styles.save} type="button" disabled>
+                  Save
+                </button>
+                <Link className={styles.signIn} href="/login">
+                  Sign in
+                </Link>
+              </span>
             )}
           </li>
         );
