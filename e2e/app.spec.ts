@@ -461,6 +461,145 @@ test("signed-in user can open a month date in day view", async ({ page }) => {
   ).toBeVisible();
 });
 
+async function expectPlacedPlan(page: Page, weekday: string, plan: string) {
+  const card = dayCard(page, weekday);
+  await expect(card.getByRole("link", { name: plan })).toBeVisible();
+}
+
+test("signed-in user can copy and repeat a placed calendar day", async ({
+  page,
+}) => {
+  await page.goto("/calendar?week=2026-12-21");
+  if (page.url().includes("/login")) {
+    await page.getByLabel("Email").fill(ownerEmail);
+    await page.getByLabel("Password").fill(ownerPassword);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/saved-ingredients");
+    await page.goto("/calendar?week=2026-12-21");
+  }
+
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Week",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+
+  const monday = dayCard(page, "Monday");
+  await expect(monday.getByRole("link", { name: "Weekday" })).toBeVisible();
+  await expect(monday.getByRole("button", { name: "Copy day" })).toBeVisible();
+  await expect(
+    monday.getByRole("button", { name: "Repeat day" }),
+  ).toBeVisible();
+
+  await monday.getByLabel("Copy to date").fill("2026-12-22");
+  await monday.getByRole("button", { name: "Copy day" }).click();
+  await expect(page).toHaveURL(/\/calendar\?week=2026-12-21/);
+  await expect(page.getByText("Dec 21 – Dec 27")).toBeVisible();
+  await expectPlacedPlan(page, "Monday", "Weekday");
+  await expectPlacedPlan(page, "Tuesday", "Weekday");
+  await expect(
+    dayCard(page, "Tuesday").getByText("100 kcal", { exact: true }),
+  ).toBeVisible();
+
+  await monday.getByLabel("Repeat from").fill("2026-12-23");
+  await monday.getByLabel("Repeat to").fill("2026-12-25");
+  await monday.getByRole("button", { name: "Repeat day" }).click();
+  await expectPlacedPlan(page, "Wednesday", "Weekday");
+  await expectPlacedPlan(page, "Thursday", "Weekday");
+  await expectPlacedPlan(page, "Friday", "Weekday");
+
+  await monday.getByLabel("Extra dates").fill("2026-12-27, 2026-12-28");
+  await monday.getByRole("button", { name: "Repeat day" }).click();
+  await expectPlacedPlan(page, "Sunday", "Weekday");
+
+  await page.goto("/calendar?week=2026-12-28");
+  await expect(page.getByText("Dec 28 – Jan 3")).toBeVisible();
+  await expectPlacedPlan(page, "Monday", "Weekday");
+  await page.goto("/calendar?week=2026-12-21");
+  await expect(page.getByText("Dec 21 – Dec 27")).toBeVisible();
+
+  const saturday = dayCard(page, "Saturday");
+  await expect(saturday.getByRole("link", { name: "Weekend" })).toBeVisible();
+  await expect(saturday.getByText("200 kcal", { exact: true })).toBeVisible();
+  await monday.getByLabel("Copy to date").fill("2026-12-26");
+  await monday.getByRole("button", { name: "Copy day" }).click();
+  await expect(page.getByText("Dec 21 – Dec 27")).toBeVisible();
+  await expectPlacedPlan(page, "Saturday", "Weekday");
+  await expect(
+    dayCard(page, "Saturday").getByText("100 kcal", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dayCard(page, "Saturday").getByRole("link", { name: "Weekend" }),
+  ).toHaveCount(0);
+
+  await page.goto("/calendar?view=day&date=2026-12-22");
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Day",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByText(`Tuesday ${calendarDateLabel("2026-12-22")}`),
+  ).toBeVisible();
+  const tuesday = dayCard(page, "Tuesday");
+  await expect(tuesday.getByRole("link", { name: "Weekday" })).toBeVisible();
+  await expect(tuesday.getByRole("button", { name: "Copy day" })).toBeVisible();
+  await expect(
+    tuesday.getByRole("button", { name: "Repeat day" }),
+  ).toBeVisible();
+  await tuesday.getByLabel("Copy to date").fill("2026-12-29");
+  await tuesday.getByRole("button", { name: "Copy day" }).click();
+  await expect(page).toHaveURL(/\/calendar\?view=day&date=2026-12-22/);
+  await expect(tuesday.getByRole("link", { name: "Weekday" })).toBeVisible();
+
+  await page.goto("/calendar?view=day&date=2026-12-29");
+  await expect(
+    page.getByText(`Tuesday ${calendarDateLabel("2026-12-29")}`),
+  ).toBeVisible();
+  await expect(
+    dayCard(page, "Tuesday").getByRole("link", { name: "Weekday" }),
+  ).toBeVisible();
+
+  await page.goto("/calendar?week=2026-12-21");
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Week",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+  await expectPlacedPlan(page, "Monday", "Weekday");
+  await expectPlacedPlan(page, "Tuesday", "Weekday");
+  await expectPlacedPlan(page, "Saturday", "Weekday");
+  await expect(
+    page
+      .getByText("Week total")
+      .locator("..")
+      .getByText("700 kcal", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto("/calendar?view=month&date=2026-12-01");
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Month",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("December 2026")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy day" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Repeat day" })).toHaveCount(0);
+  const tuesdayLabel = calendarDateLabel("2026-12-22");
+  await expect(
+    page
+      .locator("li")
+      .filter({ has: page.getByRole("link", { name: tuesdayLabel }) })
+      .getByRole("link", { name: "Weekday" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: tuesdayLabel }).click();
+  await expect(page).toHaveURL(/\/calendar\?view=day&date=2026-12-22/);
+  await expect(
+    dayCard(page, "Tuesday").getByRole("link", { name: "Weekday" }),
+  ).toBeVisible();
+});
+
 test("logging out protects meals again", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(ownerEmail);

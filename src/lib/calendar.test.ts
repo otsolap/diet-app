@@ -5,17 +5,23 @@ import {
   addDays,
   addMonths,
   calendarHref,
+  copyCalendarDay,
+  datesInRange,
   getCalendarDay,
   getCalendarMonth,
   getCalendarWeek,
+  MAX_REPEAT_DAYS,
   monthEnd,
   monthGridDates,
   monthLabel,
   monthStart,
   parseCalendarDate,
   parseCalendarView,
+  parseDateList,
+  repeatCalendarDay,
   sumPlaced,
   todayDate,
+  uniqueDates,
   weekDates,
   weekGoal,
   weekStart,
@@ -309,5 +315,199 @@ describe("weekGoal", () => {
     expect(goalCompare(placedTotal, goal)).toBe("under");
     expect(goalCompare(goal, goal)).toBe("on");
     expect(goalCompare(goal + 1, goal)).toBe("over");
+  });
+});
+
+describe("datesInRange", () => {
+  test("returns an inclusive range in calendar order", () => {
+    expect(datesInRange("2026-12-23", "2026-12-25")).toEqual([
+      "2026-12-23",
+      "2026-12-24",
+      "2026-12-25",
+    ]);
+  });
+
+  test("includes both ends when the range is a single day", () => {
+    expect(datesInRange("2026-12-21", "2026-12-21")).toEqual(["2026-12-21"]);
+  });
+
+  test("orders a reversed range from the earlier date", () => {
+    expect(datesInRange("2026-12-25", "2026-12-23")).toEqual([
+      "2026-12-23",
+      "2026-12-24",
+      "2026-12-25",
+    ]);
+  });
+
+  test("returns no dates when either end is invalid", () => {
+    expect(datesInRange("2026-12-23", "not-a-date")).toEqual([]);
+    expect(datesInRange("2026-02-30", "2026-03-01")).toEqual([]);
+  });
+
+  test("returns no dates when the range is longer than the repeat limit", () => {
+    expect(datesInRange("2026-01-01", "2027-01-02")).toEqual([]);
+    expect(datesInRange("2026-01-01", "2027-01-01")).toHaveLength(
+      MAX_REPEAT_DAYS,
+    );
+  });
+});
+
+describe("parseDateList and uniqueDates", () => {
+  test("parses extra dates and drops duplicates and invalid values", () => {
+    expect(
+      parseDateList("2026-12-28, 2026-12-30; 2026-12-28 2026-02-30 nope"),
+    ).toEqual(["2026-12-28", "2026-12-30"]);
+  });
+
+  test("keeps the first valid date when combining range and extra dates", () => {
+    expect(
+      uniqueDates([
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-23",
+        "bad",
+        "2026-12-28",
+      ]),
+    ).toEqual(["2026-12-23", "2026-12-24", "2026-12-28"]);
+  });
+});
+
+function mockCalendarWrites(options: {
+  sourcePlanId?: string | null;
+  planExists?: boolean;
+}) {
+  const inserts: { date: string; dayPlanId: string }[] = [];
+
+  vi.mocked(query).mockImplementation(async (sql, values) => {
+    const text = String(sql);
+    const params = (values ?? []) as string[];
+
+    if (
+      text.includes("SELECT day_plan_id") &&
+      text.includes("FROM calendar_day")
+    ) {
+      return {
+        rows: options.sourcePlanId
+          ? [{ day_plan_id: options.sourcePlanId }]
+          : [],
+      } as never;
+    }
+
+    if (text.includes("FROM day_plan WHERE id")) {
+      return {
+        rows: options.planExists === false ? [] : [{ found: 1 }],
+      } as never;
+    }
+
+    if (text.includes("INSERT INTO calendar_day")) {
+      inserts.push({ date: params[1], dayPlanId: params[2] });
+      return { rows: [] } as never;
+    }
+
+    return { rows: [] } as never;
+  });
+
+  return inserts;
+}
+
+describe("copyCalendarDay and repeatCalendarDay", () => {
+  beforeEach(() => {
+    vi.mocked(query).mockReset();
+  });
+
+  test("copies a placed day onto another date", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: weekdayPlan.id });
+
+    await expect(
+      copyCalendarDay("user-1", "2026-12-21", "2026-12-22"),
+    ).resolves.toBe(true);
+    expect(inserts).toEqual([
+      { date: "2026-12-22", dayPlanId: weekdayPlan.id },
+    ]);
+  });
+
+  test("overwrites a target date with the copied plan", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: weekdayPlan.id });
+
+    await expect(
+      copyCalendarDay("user-1", "2026-12-21", "2026-12-26"),
+    ).resolves.toBe(true);
+    expect(inserts).toEqual([
+      { date: "2026-12-26", dayPlanId: weekdayPlan.id },
+    ]);
+    expect(vi.mocked(query).mock.calls.at(-1)?.[0]).toContain(
+      "ON CONFLICT (user_id, date) DO UPDATE",
+    );
+  });
+
+  test("does not copy when the source date has no placed plan", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: null });
+
+    await expect(
+      copyCalendarDay("user-1", "2026-12-22", "2026-12-23"),
+    ).resolves.toBe(false);
+    expect(inserts).toEqual([]);
+  });
+
+  test("repeats a placed day across an inclusive range", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: weekdayPlan.id });
+
+    await expect(
+      repeatCalendarDay(
+        "user-1",
+        "2026-12-21",
+        datesInRange("2026-12-23", "2026-12-25"),
+      ),
+    ).resolves.toBe(true);
+    expect(inserts.map((item) => item.date)).toEqual([
+      "2026-12-23",
+      "2026-12-24",
+      "2026-12-25",
+    ]);
+    expect(inserts.every((item) => item.dayPlanId === weekdayPlan.id)).toBe(
+      true,
+    );
+  });
+
+  test("repeats a placed day onto extra dates", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: weekdayPlan.id });
+
+    await expect(
+      repeatCalendarDay(
+        "user-1",
+        "2026-12-21",
+        parseDateList("2026-12-27, 2026-12-28"),
+      ),
+    ).resolves.toBe(true);
+    expect(inserts.map((item) => item.date)).toEqual([
+      "2026-12-27",
+      "2026-12-28",
+    ]);
+  });
+
+  test("repeats onto range dates and extra dates together", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: weekdayPlan.id });
+    const targets = [
+      ...datesInRange("2026-12-23", "2026-12-24"),
+      ...parseDateList("2026-12-24, 2026-12-28"),
+    ];
+
+    await expect(
+      repeatCalendarDay("user-1", "2026-12-21", targets),
+    ).resolves.toBe(true);
+    expect(inserts.map((item) => item.date)).toEqual([
+      "2026-12-23",
+      "2026-12-24",
+      "2026-12-28",
+    ]);
+  });
+
+  test("does not repeat when the source date has no placed plan", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: null });
+
+    await expect(
+      repeatCalendarDay("user-1", "2026-12-22", ["2026-12-23"]),
+    ).resolves.toBe(false);
+    expect(inserts).toEqual([]);
   });
 });
