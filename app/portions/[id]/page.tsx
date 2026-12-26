@@ -81,9 +81,9 @@ async function PortionView({
           name="grams"
           type="number"
           required
-          min={0.1}
+          min={0.01}
           max={9999}
-          step={0.1}
+          step={0.01}
           defaultValue={gramsInput(portion.grams)}
         />
         <Button className={styles.submit}>Update</Button>

@@ -86,9 +86,9 @@ export function PortionDialog({
             name="grams"
             type="number"
             required
-            min={0.1}
+            min={0.01}
             max={9999}
-            step={0.1}
+            step={0.01}
             placeholder="5"
           />
           <Button className={styles.submit}>Save portion</Button>
