@@ -17,6 +17,8 @@ describe("portionGrams", () => {
     expect(portionGrams("150")).toBe(150);
     expect(portionGrams("12,5")).toBe(12.5);
     expect(portionGrams("0.25")).toBe(0.25);
+    expect(portionGrams("6.75")).toBe(6.75);
+    expect(portionGrams("0.05")).toBe(0.05);
   });
 
   test("rejects zero, negative, and oversized values", () => {
