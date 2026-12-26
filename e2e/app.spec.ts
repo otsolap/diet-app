@@ -600,6 +600,110 @@ test("signed-in user can copy and repeat a placed calendar day", async ({
   ).toBeVisible();
 });
 
+async function signInIfNeeded(page: Page, path: string) {
+  await page.goto(path);
+  if (page.url().includes("/login")) {
+    await page.getByLabel("Email").fill(ownerEmail);
+    await page.getByLabel("Password").fill(ownerPassword);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/saved-ingredients");
+    await page.goto(path);
+  }
+}
+
+test("over-limit repeat and failed copy or repeat show calendar errors", async ({
+  page,
+}) => {
+  await signInIfNeeded(page, "/calendar?week=2026-12-21");
+
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  await expect(page.getByText("Dec 21 – Dec 27")).toBeVisible();
+  const monday = dayCard(page, "Monday");
+  await expect(monday.getByRole("link", { name: "Weekday" })).toBeVisible();
+
+  await monday.getByLabel("Repeat from").fill("2026-01-01");
+  await monday.getByLabel("Repeat to").fill("2027-01-02");
+  await monday.getByLabel("Extra dates").fill("2026-12-30");
+  await monday.getByRole("button", { name: "Repeat day" }).click();
+  await expect(page).toHaveURL(/error=repeat-limit/);
+  await expect(
+    page.getByText("Repeat cannot cover more than 366 days."),
+  ).toBeVisible();
+  await page.goto("/calendar?week=2026-12-28");
+  await expect(page.getByText("Dec 28 – Jan 3")).toBeVisible();
+  await expect(
+    dayCard(page, "Wednesday").getByText("No day plan."),
+  ).toBeVisible();
+
+  await page.goto("/calendar?week=2026-12-21");
+  await monday.getByLabel("Repeat from").fill("2026-01-01");
+  await monday.getByLabel("Repeat to").fill("2027-01-01");
+  await monday.getByLabel("Extra dates").fill("2027-01-02");
+  await monday.getByRole("button", { name: "Repeat day" }).click();
+  await expect(page).toHaveURL(/error=repeat-limit/);
+  await expect(
+    page.getByText("Repeat cannot cover more than 366 days."),
+  ).toBeVisible();
+  await page.goto("/calendar?week=2026-12-28");
+  await expect(
+    dayCard(page, "Wednesday").getByText("No day plan."),
+  ).toBeVisible();
+  await expect(
+    dayCard(page, "Saturday").getByText("No day plan."),
+  ).toBeVisible();
+
+  await page.goto("/calendar?week=2026-12-21");
+  await monday.getByRole("button", { name: "Repeat day" }).click();
+  await expect(page).toHaveURL(/error=repeat/);
+  await expect(page.getByText("Could not repeat that day.")).toBeVisible();
+  await expect(monday.getByRole("link", { name: "Weekday" })).toBeVisible();
+
+  await monday
+    .getByLabel("Copy to date")
+    .evaluate((input: HTMLInputElement) => {
+      input.required = false;
+    });
+  await monday.getByRole("button", { name: "Copy day" }).click();
+  await expect(page).toHaveURL(/error=copy/);
+  await expect(page.getByText("Could not copy that day.")).toBeVisible();
+  await expect(
+    dayCard(page, "Tuesday").getByRole("link", { name: "Weekday" }),
+  ).toBeVisible();
+
+  await page.goto("/calendar?view=day&date=2026-12-21");
+  await expect(
+    page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", {
+      name: "Day",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+  const dayMonday = dayCard(page, "Monday");
+  await dayMonday.getByRole("button", { name: "Repeat day" }).click();
+  await expect(page).toHaveURL(/view=day&date=2026-12-21/);
+  await expect(page).toHaveURL(/error=repeat/);
+  await expect(page.getByText("Could not repeat that day.")).toBeVisible();
+
+  await page.goto("/calendar?view=month&date=2026-12-01&error=copy");
+  await expect(page.getByText("December 2026")).toBeVisible();
+  await expect(page.getByText("Could not copy that day.")).toBeVisible();
+
+  await page.goto("/calendar?week=2026-12-21");
+  await monday.getByLabel("Copy to date").fill("2026-12-30");
+  await monday.getByRole("button", { name: "Copy day" }).click();
+  await expect(page).not.toHaveURL(/error=/);
+  await expect(page.getByText("Could not copy that day.")).toHaveCount(0);
+  await page.goto("/calendar?week=2026-12-28");
+  await expectPlacedPlan(page, "Wednesday", "Weekday");
+
+  await page.goto("/calendar?week=2026-12-21");
+  await monday.getByLabel("Repeat from").fill("2026-12-31");
+  await monday.getByLabel("Repeat to").fill("2026-12-31");
+  await monday.getByRole("button", { name: "Repeat day" }).click();
+  await expect(page).not.toHaveURL(/error=/);
+  await expect(page.getByText("Could not repeat that day.")).toHaveCount(0);
+  await page.goto("/calendar?week=2026-12-28");
+  await expectPlacedPlan(page, "Thursday", "Weekday");
+});
+
 test("logging out protects meals again", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(ownerEmail);

@@ -19,6 +19,8 @@ import {
   parseCalendarView,
   parseDateList,
   repeatCalendarDay,
+  repeatRangeDayCount,
+  repeatRangeTooLong,
   sumPlaced,
   todayDate,
   uniqueDates,
@@ -352,6 +354,27 @@ describe("datesInRange", () => {
   });
 });
 
+describe("repeatRangeDayCount and repeatRangeTooLong", () => {
+  test("counts an inclusive range, including a reversed range", () => {
+    expect(repeatRangeDayCount("2026-12-23", "2026-12-25")).toBe(3);
+    expect(repeatRangeDayCount("2026-12-25", "2026-12-23")).toBe(3);
+    expect(repeatRangeDayCount("2026-01-01", "2027-01-01")).toBe(
+      MAX_REPEAT_DAYS,
+    );
+  });
+
+  test("rejects a range longer than 366 days", () => {
+    expect(repeatRangeDayCount("2026-01-01", "2027-01-02")).toBe(367);
+    expect(repeatRangeTooLong("2026-01-01", "2027-01-02")).toBe(true);
+    expect(repeatRangeTooLong("2026-01-01", "2027-01-01")).toBe(false);
+  });
+
+  test("returns no count when either end is invalid", () => {
+    expect(repeatRangeDayCount("2026-01-01", "not-a-date")).toBeNull();
+    expect(repeatRangeTooLong("2026-02-30", "2026-03-01")).toBe(false);
+  });
+});
+
 describe("parseDateList and uniqueDates", () => {
   test("parses extra dates and drops duplicates and invalid values", () => {
     expect(
@@ -369,6 +392,15 @@ describe("parseDateList and uniqueDates", () => {
         "2026-12-28",
       ]),
     ).toEqual(["2026-12-23", "2026-12-24", "2026-12-28"]);
+  });
+
+  test("counts a 366-day range plus an extra date as over the limit", () => {
+    const targets = uniqueDates([
+      ...datesInRange("2026-01-01", "2027-01-01"),
+      ...parseDateList("2027-01-02"),
+    ]);
+
+    expect(targets).toHaveLength(MAX_REPEAT_DAYS + 1);
   });
 });
 
@@ -507,6 +539,27 @@ describe("copyCalendarDay and repeatCalendarDay", () => {
 
     await expect(
       repeatCalendarDay("user-1", "2026-12-22", ["2026-12-23"]),
+    ).resolves.toBe(false);
+    expect(inserts).toEqual([]);
+  });
+
+  test("does not write when unique targets exceed the repeat limit", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: weekdayPlan.id });
+    const dates = Array.from({ length: MAX_REPEAT_DAYS + 1 }, (_, index) =>
+      addDays("2026-01-01", index),
+    );
+
+    await expect(
+      repeatCalendarDay("user-1", "2026-12-21", dates),
+    ).resolves.toBe(false);
+    expect(inserts).toEqual([]);
+  });
+
+  test("does not copy when the target date is invalid", async () => {
+    const inserts = mockCalendarWrites({ sourcePlanId: weekdayPlan.id });
+
+    await expect(
+      copyCalendarDay("user-1", "2026-12-21", "not-a-date"),
     ).resolves.toBe(false);
     expect(inserts).toEqual([]);
   });
