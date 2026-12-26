@@ -53,18 +53,28 @@
 	min-width: 0;
 }
 
+.accountBar {
+	flex: 0 1 auto;
+	justify-content: flex-end;
+}
+
+.accountBar form {
+	flex: 0 0 auto;
+}
+
 .email {
 	overflow: hidden;
 	max-width: 8rem;
+	min-width: 0;
 	color: var(--color-secondary-light);
 	font-size: 0.875rem;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.accountBar .email,
-.accountBar form {
-	display: none;
+.accountBar .email {
+	flex: 1 1 auto;
+	max-width: 6rem;
 }
 
 .nav,
