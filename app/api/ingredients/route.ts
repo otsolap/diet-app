@@ -1,31 +1,7 @@
 import { foodId } from "@/src/lib/food-search";
 import { redirectTo, requireFormUser } from "@/src/lib/http";
 import { removeIngredient, saveIngredient } from "@/src/lib/ingredients";
-
-function safeReturn(value: string) {
-  if (
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\")
-  ) {
-    return null;
-  }
-
-  const path = value.split("?")[0]?.split("#")[0] ?? "";
-  if (path.split("/").includes("..")) {
-    return null;
-  }
-
-  if (
-    path === "/ingredients" ||
-    path.startsWith("/ingredients/") ||
-    path === "/saved-ingredients"
-  ) {
-    return value;
-  }
-
-  return null;
-}
+import { safeReturn } from "@/src/lib/safe-return";
 
 export async function POST(request: Request) {
   const gate = await requireFormUser(request);

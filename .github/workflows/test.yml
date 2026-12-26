@@ -1,0 +1,39 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: diet
+          POSTGRES_PASSWORD: diet-e2e
+          POSTGRES_DB: diet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U diet -d diet"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://diet:diet-e2e@localhost:5432/diet
+      AUTH_SECRET: e2e-test-secret-value
+      AUTH_BOOTSTRAP_EMAIL: owner@example.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

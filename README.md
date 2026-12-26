@@ -92,8 +92,33 @@ docker compose stop
 | `docker compose stop`  | Stop Postgres                |
 | `npm run dev`          | Start the development server |
 | `npm run lint`         | Run ESLint                   |
+| `npm test`             | Run unit tests once          |
+| `npm run test:watch`   | Re-run unit tests on change  |
+| `npm run test:e2e`     | Run Playwright browser tests |
 | `npm run build`        | Create a production build    |
 | `npm run start`        | Serve the production build   |
+
+## Tests
+
+Unit tests use Vitest. They cover nutrition math, form validation, auth helpers, and request routing. They do not need Postgres.
+
+```bash
+npm test
+```
+
+`npm test` runs the suite once and exits. Use `npm run test:watch` while you edit.
+
+Browser tests use Playwright and Chromium. Start Postgres first, then run:
+
+```bash
+docker compose up -d
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright builds the app, starts the production server, and seeds one test food. The seed uses `DATABASE_URL` from `.env`.
+
+GitHub Actions runs lint, unit tests, and Playwright on every pull request. The workflow uses the public repository's free Actions minutes and a Postgres service container. It does not use paid Vercel features.
 
 The app reads `DATABASE_URL` from `.env`.
 
