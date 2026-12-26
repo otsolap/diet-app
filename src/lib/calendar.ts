@@ -320,3 +320,109 @@ export async function clearCalendarDay(userId: string, date: CalendarDate) {
 export function weekGoal(dailyGoal: number, placed: number) {
   return dailyGoal * placed;
 }
+
+export const MAX_REPEAT_DAYS = 366;
+
+export function datesInRange(from: CalendarDate, to: CalendarDate) {
+  const start = parseCalendarDate(from);
+  const end = parseCalendarDate(to);
+  if (!start || !end) {
+    return [];
+  }
+
+  const first = start <= end ? start : end;
+  const last = start <= end ? end : start;
+  const dates: CalendarDate[] = [];
+  let cursor = first;
+
+  while (cursor <= last) {
+    dates.push(cursor);
+    if (dates.length > MAX_REPEAT_DAYS) {
+      return [];
+    }
+    cursor = addDays(cursor, 1);
+  }
+
+  return dates;
+}
+
+export function parseDateList(value: string) {
+  const dates: CalendarDate[] = [];
+  const seen = new Set<CalendarDate>();
+
+  for (const part of value.split(/[\s,;]+/)) {
+    const parsed = parseCalendarDate(part);
+    if (parsed && !seen.has(parsed)) {
+      seen.add(parsed);
+      dates.push(parsed);
+    }
+  }
+
+  return dates;
+}
+
+export function uniqueDates(dates: CalendarDate[]) {
+  const unique: CalendarDate[] = [];
+  const seen = new Set<CalendarDate>();
+
+  for (const date of dates) {
+    const parsed = parseCalendarDate(date);
+    if (parsed && !seen.has(parsed)) {
+      seen.add(parsed);
+      unique.push(parsed);
+    }
+  }
+
+  return unique;
+}
+
+async function placedDayPlanId(userId: string, date: CalendarDate) {
+  const parsed = parseCalendarDate(date);
+  if (!parsed) {
+    return null;
+  }
+
+  const placed = await query<{ day_plan_id: string }>(
+    `SELECT day_plan_id
+     FROM calendar_day
+     WHERE user_id = $1 AND date = $2`,
+    [userId, parsed],
+  );
+
+  return placed.rows[0]?.day_plan_id ?? null;
+}
+
+export async function copyCalendarDay(
+  userId: string,
+  source: CalendarDate,
+  target: CalendarDate,
+) {
+  const planId = await placedDayPlanId(userId, source);
+  const targetDate = parseCalendarDate(target);
+  if (!planId || !targetDate) {
+    return false;
+  }
+
+  return assignCalendarDay(userId, targetDate, planId);
+}
+
+export async function repeatCalendarDay(
+  userId: string,
+  source: CalendarDate,
+  dates: CalendarDate[],
+) {
+  const planId = await placedDayPlanId(userId, source);
+  const targets = uniqueDates(dates);
+  if (!planId || targets.length === 0 || targets.length > MAX_REPEAT_DAYS) {
+    return false;
+  }
+
+  for (const date of targets) {
+    const assigned = await assignCalendarDay(userId, date, planId);
+    if (!assigned) {
+      return false;
+    }
+  }
+
+  return true;
+}

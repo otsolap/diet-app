@@ -149,15 +149,73 @@ function DayCard({
             <p className={styles.note}>{dayMessage(compare)}</p>
           ) : null}
           {compact ? null : (
-            <form method="post" action="/api/calendar">
-              <input type="hidden" name="intent" value="clear" />
-              <input type="hidden" name="date" value={day.date} />
-              <input type="hidden" name="week" value={week} />
-              <input type="hidden" name="view" value={view} />
-              <button className={styles.clear} type="submit">
-                Clear
-              </button>
-            </form>
+            <>
+              <form method="post" action="/api/calendar">
+                <input type="hidden" name="intent" value="clear" />
+                <input type="hidden" name="date" value={day.date} />
+                <input type="hidden" name="week" value={week} />
+                <input type="hidden" name="view" value={view} />
+                <button className={styles.clear} type="submit">
+                  Clear
+                </button>
+              </form>
+              <form
+                className={styles.copyForm}
+                method="post"
+                action="/api/calendar"
+              >
+                <input type="hidden" name="intent" value="copy" />
+                <input type="hidden" name="date" value={day.date} />
+                <input type="hidden" name="week" value={week} />
+                <input type="hidden" name="view" value={view} />
+                <label className={styles.fieldLabel}>
+                  Copy to date
+                  <input
+                    className={styles.dateInput}
+                    type="date"
+                    name="targetDate"
+                    required
+                  />
+                </label>
+                <Button variant="secondary" className={styles.assign}>
+                  Copy day
+                </Button>
+              </form>
+              <form
+                className={styles.copyForm}
+                method="post"
+                action="/api/calendar"
+              >
+                <input type="hidden" name="intent" value="repeat" />
+                <input type="hidden" name="date" value={day.date} />
+                <input type="hidden" name="week" value={week} />
+                <input type="hidden" name="view" value={view} />
+                <p className={styles.note}>
+                  Repeat across a range, extra dates, or both.
+                </p>
+                <label className={styles.fieldLabel}>
+                  Repeat from
+                  <input className={styles.dateInput} type="date" name="from" />
+                </label>
+                <label className={styles.fieldLabel}>
+                  Repeat to
+                  <input className={styles.dateInput} type="date" name="to" />
+                </label>
+                <label className={styles.fieldLabel}>
+                  Extra dates
+                  <input
+                    className={styles.dateInput}
+                    type="text"
+                    name="dates"
+                    placeholder="2026-12-28, 2026-12-30"
+                    autoComplete="off"
+                  />
+                </label>
+                <Button variant="secondary" className={styles.assign}>
+                  Repeat day
+                </Button>
+              </form>
+            </>
           )}
         </>
       ) : (
