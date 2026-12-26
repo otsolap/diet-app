@@ -20,5 +20,9 @@ export function isMainNavActive(pathname: string, href: string) {
     return pathname === "/meals" || pathname.startsWith("/meals/");
   }
 
+  if (href === "/tdee") {
+    return pathname === "/tdee";
+  }
+
   return false;
 }
