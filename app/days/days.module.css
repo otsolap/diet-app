@@ -1,0 +1,177 @@
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-single);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.day {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-half);
+	padding-bottom: var(--spacing-single);
+	border-bottom: 0.0625rem solid var(--color-primary);
+}
+
+.dayName:hover,
+.dayName:focus-visible {
+	color: var(--color-secondary);
+}
+
+.meta,
+.note,
+.slotEmpty,
+.goalNote {
+	margin: 0;
+}
+
+.meta,
+.note,
+.slotEmpty {
+	color: var(--color-tertiary-light);
+}
+
+.dayTitle {
+	margin-bottom: calc(var(--spacing-single) * -1);
+	padding-bottom: var(--spacing-single);
+	border-bottom: 0.0625rem solid var(--color-primary);
+}
+
+.slot {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-half);
+}
+
+.slotTitle {
+	margin-bottom: 0;
+}
+
+.lines {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-single);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-single);
+	padding: 0.85rem 0;
+	border-bottom: 0.0625rem solid var(--color-primary);
+}
+
+.identity {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 0.2rem;
+	min-width: 0;
+}
+
+.name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.name:hover,
+.name:focus-visible {
+	color: var(--color-secondary);
+}
+
+.unit {
+	margin: 0;
+	color: var(--color-primary-light);
+	font-size: 0.875rem;
+}
+
+.lineRemove {
+	width: fit-content;
+	padding: 0;
+	border: 0;
+	background-color: transparent;
+	color: var(--color-primary-light);
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.lineRemove:hover,
+.lineRemove:focus-visible {
+	color: var(--color-secondary);
+}
+
+.select {
+	width: 100%;
+	height: 2.75rem;
+	padding: 0 var(--spacing-three-quarters);
+	border: 0.0625rem solid var(--color-primary-light);
+	border-radius: 0.5rem;
+	background-color: var(--color-primary-semidark);
+	color: var(--color-white);
+	font-family: inherit;
+}
+
+.addForm {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-single);
+}
+
+.add {
+	width: 100%;
+	height: 2.75rem;
+}
+
+.totalCard,
+.goalCard {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-single);
+	padding: var(--spacing-single) var(--spacing-single-quarter);
+	border-radius: 1rem;
+	background-color: var(--color-primary-semidark);
+}
+
+.totalLabel,
+.totalEnergy,
+.goalNote {
+	margin: 0;
+}
+
+.totalLabel {
+	color: var(--color-primary-light);
+}
+
+.totalEnergy {
+	font-size: 2rem;
+	font-weight: 700;
+}
+
+.goalCard {
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.renameForm button {
+	align-self: flex-start;
+	width: fit-content;
+}
+
+/* Tablet styles */
+@media (width >= 768px) {
+	.day {
+		flex-direction: row;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+}

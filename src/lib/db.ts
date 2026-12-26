@@ -157,6 +157,27 @@ function ensureSchema() {
       updated_at timestamptz NOT NULL DEFAULT now(),
       CHECK (kcal > 0)
     );
+
+    CREATE TABLE IF NOT EXISTS day_plan (
+      id uuid PRIMARY KEY,
+      user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      name text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE INDEX IF NOT EXISTS day_plan_user_idx ON day_plan (user_id);
+
+    CREATE TABLE IF NOT EXISTS day_plan_item (
+      id uuid PRIMARY KEY,
+      day_plan_id uuid NOT NULL REFERENCES day_plan (id) ON DELETE CASCADE,
+      slot text NOT NULL,
+      meal_id uuid NOT NULL REFERENCES meal (id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      CHECK (slot IN ('breakfast', 'lunch', 'dinner', 'supper'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS day_plan_item_slot_meal_key
+      ON day_plan_item (day_plan_id, slot, meal_id);
   `,
     )
     .then(
