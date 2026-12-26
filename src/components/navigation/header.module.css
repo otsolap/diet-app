@@ -12,7 +12,7 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	justify-content: center;
+	justify-content: space-between;
 	gap: var(--spacing-half);
 	min-height: 5rem;
 	width: 100%;
@@ -20,6 +20,21 @@
 	padding-right: var(--spacing-half);
 	background-color: var(--color-primary-dark);
 	border-bottom: 0.0625rem solid var(--color-white);
+}
+
+.barLead {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: var(--spacing-half);
+	min-width: 0;
+}
+
+.menuFallback {
+	display: block;
+	flex: 0 0 auto;
+	width: 2.75rem;
+	height: 2.75rem;
 }
 
 .cta {
@@ -85,16 +100,20 @@
 		max-width: 18rem;
 	}
 
-	.brand {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		gap: var(--spacing-double);
+	.barLead {
 		width: 100%;
 		max-width: var(--container-desktop);
 		margin-right: auto;
 		margin-left: auto;
 		padding: var(--spacing-half) var(--spacing-double);
+	}
+
+	.brand {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: var(--spacing-double);
+		min-width: 0;
 	}
 
 	.slogan {
