@@ -24,6 +24,10 @@ export function isMainNavActive(pathname: string, href: string) {
     return pathname === "/days" || pathname.startsWith("/days/");
   }
 
+  if (href === "/calendar") {
+    return pathname === "/calendar";
+  }
+
   if (href === "/tdee") {
     return pathname === "/tdee";
   }

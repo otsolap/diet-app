@@ -178,6 +178,16 @@ function ensureSchema() {
 
     CREATE UNIQUE INDEX IF NOT EXISTS day_plan_item_slot_meal_key
       ON day_plan_item (day_plan_id, slot, meal_id);
+
+    CREATE TABLE IF NOT EXISTS calendar_day (
+      user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      date date NOT NULL,
+      day_plan_id uuid NOT NULL REFERENCES day_plan (id) ON DELETE CASCADE,
+      PRIMARY KEY (user_id, date)
+    );
+
+    CREATE INDEX IF NOT EXISTS calendar_day_plan_idx
+      ON calendar_day (day_plan_id);
   `,
     )
     .then(

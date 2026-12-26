@@ -96,6 +96,30 @@ function DaysIcon() {
   );
 }
 
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect
+        x="4.5"
+        y="5.5"
+        width="15"
+        height="14"
+        rx="2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <path
+        d="M8 3.8v3.2M16 3.8v3.2M4.5 10h15M8 13.5h2.2M13.8 13.5H16M8 16.8h2.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function TdeeIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -128,6 +152,10 @@ function TabIcon({ tab }: { tab: (typeof TABS)[number]["tab"] }) {
 
   if (tab === "days") {
     return <DaysIcon />;
+  }
+
+  if (tab === "calendar") {
+    return <CalendarIcon />;
   }
 
   if (tab === "tdee") {
