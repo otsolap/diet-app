@@ -37,9 +37,7 @@ async function SavedIngredients({
         </p>
       ) : null}
       {foods.length > 0 ? (
-        <div className={styles.controls}>
-          <SavedFoodList foods={foods} />
-        </div>
+        <SavedFoodList foods={foods} />
       ) : (
         <p>You have no ingredients.</p>
       )}
