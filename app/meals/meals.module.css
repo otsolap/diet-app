@@ -96,13 +96,6 @@
 	border-bottom: 0.0625rem solid var(--color-primary);
 }
 
-.energy {
-	flex-shrink: 0;
-	color: var(--color-secondary-light);
-	font-weight: 700;
-	white-space: nowrap;
-}
-
 .stepper {
 	display: flex;
 	flex-shrink: 0;

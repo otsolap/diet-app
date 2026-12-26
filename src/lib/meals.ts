@@ -221,17 +221,11 @@ async function nutrientMap(foodIds: number[]) {
 
     if (row.component === "ENERC") {
       current.kcal = kcalFromKj(row.value);
-    }
-
-    if (row.component === "FAT") {
+    } else if (row.component === "FAT") {
       current.fat = finite(row.value);
-    }
-
-    if (row.component === "PROT") {
+    } else if (row.component === "PROT") {
       current.protein = finite(row.value);
-    }
-
-    if (row.component === "CHOAVL") {
+    } else if (row.component === "CHOAVL") {
       current.carbs = finite(row.value);
     }
   }
@@ -272,19 +266,11 @@ async function linesFor(items: RawItem[]) {
 
     const source = nutrients.get(item.source_food_id);
     const grams = item.portion_id ? finite(item.grams) : null;
-    const unitKcal = source
-      ? scale(source.kcal, item.portion_id ? grams : null)
-      : null;
+    const unitKcal = source ? scale(source.kcal, grams) : null;
     const roundedKcal = unitKcal === null ? null : Math.round(unitKcal);
-    const unitFat = source
-      ? scale(source.fat, item.portion_id ? grams : null)
-      : null;
-    const unitProtein = source
-      ? scale(source.protein, item.portion_id ? grams : null)
-      : null;
-    const unitCarbs = source
-      ? scale(source.carbs, item.portion_id ? grams : null)
-      : null;
+    const unitFat = source ? scale(source.fat, grams) : null;
+    const unitProtein = source ? scale(source.protein, grams) : null;
+    const unitCarbs = source ? scale(source.carbs, grams) : null;
     const scaledKcal = lineTotal(roundedKcal, quantity);
 
     const line: MealLine = {

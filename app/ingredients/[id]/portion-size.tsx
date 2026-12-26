@@ -144,24 +144,24 @@ export function PortionSize({
           {children}
         </div>
       ) : null}
-      {signedIn ? (
-        <div className={styles.saveBlock}>
+      <div className={styles.saveBlock}>
+        {signedIn ? (
           <PortionDialog
             foodId={foodId}
             portionName={savedName}
             portionGrams={savedGrams}
           />
-        </div>
-      ) : (
-        <div className={styles.saveBlock}>
-          <Button className={styles.save} type="button" disabled>
-            Save a portion
-          </Button>
-          <p className={styles.hint}>
-            <Link href="/login">Sign in</Link> to save a portion.
-          </p>
-        </div>
-      )}
+        ) : (
+          <>
+            <Button className={styles.save} type="button" disabled>
+              Save a portion
+            </Button>
+            <p className={styles.hint}>
+              <Link href="/login">Sign in</Link> to save a portion.
+            </p>
+          </>
+        )}
+      </div>
     </>
   );
 }

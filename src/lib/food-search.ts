@@ -90,7 +90,7 @@ type NutrientRow = {
   value: string | null;
 };
 
-function grams(value: string | null) {
+function numericValue(value: string | null) {
   if (value === null) {
     return null;
   }
@@ -281,8 +281,8 @@ export async function getFood(id: number): Promise<FoodDetailResult> {
       values.rows.map((item) => [item.component, item.value]),
     );
     const kcal = kcalFromKj(row.energy_kj);
-    const nutrients = DETAIL_NUTRIENTS.flatMap((item) => {
-      const value = grams(byCode.get(item.code) ?? null);
+    const parsed = DETAIL_NUTRIENTS.flatMap((item) => {
+      const value = numericValue(byCode.get(item.code) ?? null);
       if (value === null) {
         return [];
       }
@@ -290,25 +290,21 @@ export async function getFood(id: number): Promise<FoodDetailResult> {
       return [
         {
           label: item.label,
-          amount: amountLabel(value),
+          value,
           share: shareLabel(value, item.kcalPerGram, kcal),
         },
       ];
     });
-    const basis = DETAIL_NUTRIENTS.flatMap((item) => {
-      const value = grams(byCode.get(item.code) ?? null);
-      if (value === null) {
-        return [];
-      }
-
-      return [
-        {
-          label: item.label,
-          per100: value,
-          share: shareLabel(value, item.kcalPerGram, kcal),
-        },
-      ];
-    });
+    const nutrients = parsed.map((item) => ({
+      label: item.label,
+      amount: amountLabel(item.value),
+      share: item.share,
+    }));
+    const basis = parsed.map((item) => ({
+      label: item.label,
+      per100: item.value,
+      share: item.share,
+    }));
     const units = unitRows.rows.flatMap((unit) => {
       const weight = Number(unit.grams);
       if (!Number.isFinite(weight) || weight <= 0) {

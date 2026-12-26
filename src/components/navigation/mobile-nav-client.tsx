@@ -166,32 +166,14 @@ function TabIcon({ tab }: { tab: (typeof TABS)[number]["tab"] }) {
   return <MealsIcon />;
 }
 
-export function MobileNavFallback() {
-  return (
-    <nav className={styles.nav} aria-label="Mobile">
-      <div className={styles.bar}>
-        {TABS.map((tab) => (
-          <Link className={styles.link} href={tab.href} key={tab.href}>
-            <span className={styles.icon}>
-              <TabIcon tab={tab.tab} />
-            </span>
-            <span>{tab.title}</span>
-            <span className={styles.mark} />
-          </Link>
-        ))}
-      </div>
-    </nav>
-  );
-}
-
-export function MobileNavClient() {
-  const pathname = usePathname();
-
+function TabBar({ pathname }: { pathname?: string }) {
   return (
     <nav className={styles.nav} aria-label="Mobile">
       <div className={styles.bar}>
         {TABS.map((tab) => {
-          const current = isMainNavActive(pathname, tab.href);
+          const current = pathname
+            ? isMainNavActive(pathname, tab.href)
+            : false;
 
           return (
             <Link
@@ -213,4 +195,14 @@ export function MobileNavClient() {
       </div>
     </nav>
   );
+}
+
+export function MobileNavFallback() {
+  return <TabBar />;
+}
+
+export function MobileNavClient() {
+  const pathname = usePathname();
+
+  return <TabBar pathname={pathname} />;
 }
