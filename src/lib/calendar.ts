@@ -346,6 +346,27 @@ export function datesInRange(from: CalendarDate, to: CalendarDate) {
   return dates;
 }
 
+export function repeatRangeDayCount(from: CalendarDate, to: CalendarDate) {
+  const start = parseCalendarDate(from);
+  const end = parseCalendarDate(to);
+  if (!start || !end) {
+    return null;
+  }
+
+  const first = start <= end ? start : end;
+  const last = start <= end ? end : start;
+  const [firstYear, firstMonth, firstDay] = first.split("-").map(Number);
+  const [lastYear, lastMonth, lastDay] = last.split("-").map(Number);
+  const startMs = utcDate(firstYear, firstMonth, firstDay).getTime();
+  const endMs = utcDate(lastYear, lastMonth, lastDay).getTime();
+  return Math.round((endMs - startMs) / 86_400_000) + 1;
+}
+
+export function repeatRangeTooLong(from: CalendarDate, to: CalendarDate) {
+  const count = repeatRangeDayCount(from, to);
+  return count !== null && count > MAX_REPEAT_DAYS;
+}
+
 export function parseDateList(value: string) {
   const dates: CalendarDate[] = [];
   const seen = new Set<CalendarDate>();

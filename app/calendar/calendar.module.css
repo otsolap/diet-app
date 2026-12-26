@@ -41,8 +41,13 @@
 .note,
 .empty,
 .goalNote,
-.weekdayHead {
+.weekdayHead,
+.error {
 	margin: 0;
+}
+
+.error {
+	color: var(--color-error-light);
 }
 
 .periodLabel,

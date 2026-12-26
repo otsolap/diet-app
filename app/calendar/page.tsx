@@ -141,6 +141,22 @@ function periodNav(
   };
 }
 
+function calendarErrorMessage(code: string) {
+  if (code === "copy") {
+    return "Could not copy that day.";
+  }
+
+  if (code === "repeat-limit") {
+    return "Repeat cannot cover more than 366 days.";
+  }
+
+  if (code === "repeat") {
+    return "Could not repeat that day.";
+  }
+
+  return null;
+}
+
 function DayCard({
   day,
   week,
@@ -395,6 +411,9 @@ async function CalendarView({
   const view = parseCalendarView(firstQueryValue(params.view) ?? "");
   const requestedDate = parseCalendarDate(firstQueryValue(params.date) ?? "");
   const requestedWeek = parseCalendarDate(firstQueryValue(params.week) ?? "");
+  const errorMessage = calendarErrorMessage(
+    firstQueryValue(params.error) ?? "",
+  );
   const today = todayDate();
   const focus = requestedDate ?? requestedWeek ?? today;
   const week = weekStart(focus);
@@ -415,6 +434,7 @@ async function CalendarView({
   return (
     <PageMain>
       <PageTitle>Calendar</PageTitle>
+      {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
       <div className={styles.toolbar}>
         <nav className={styles.views} aria-label="Calendar view">
           {(["day", "week", "month"] as const).map((item) => (
