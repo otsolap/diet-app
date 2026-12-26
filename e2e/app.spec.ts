@@ -43,6 +43,14 @@ test("signed-out visitors are sent from days to login", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
+test("signed-out visitors are sent from calendar to login", async ({
+  page,
+}) => {
+  await page.goto("/calendar");
+  await expect(page).toHaveURL(/\/login\?error=signedout/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
 test("owner can set up, save a food, and total a meal", async ({ page }) => {
   await page.goto("/setup");
   await page.getByLabel("Email").fill(ownerEmail);
@@ -225,6 +233,128 @@ test("saved day compares against the saved calorie goal", async ({ page }) => {
   await expect(page.getByText("Daily goal 1,958 kcal")).toBeVisible();
   await expect(
     page.getByText("This day is under your daily goal."),
+  ).toBeVisible();
+});
+
+function dayCard(page: Page, weekday: string) {
+  return page.locator("li").filter({
+    has: page.getByText(weekday, { exact: true }),
+  });
+}
+
+async function addMealToSlot(page: Page, slot: string) {
+  const section = slotSection(page, slot);
+  await section
+    .getByLabel("Meal")
+    .selectOption({ label: "Breakfast (100 kcal)" });
+  await section.getByRole("button", { name: "Add meal" }).click();
+  await expect(section.getByRole("link", { name: "Breakfast" })).toBeVisible();
+}
+
+test("signed-in user can place day plans on a week calendar", async ({
+  page,
+}) => {
+  await page.goto("/days");
+  if (page.url().includes("/login")) {
+    await page.getByLabel("Email").fill(ownerEmail);
+    await page.getByLabel("Password").fill(ownerPassword);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/saved-ingredients");
+    await page.goto("/days");
+  }
+
+  await page.getByLabel("Name").fill("Weekday");
+  await page.getByRole("button", { name: "Add day" }).click();
+  await expect(page.getByRole("heading", { name: "Weekday" })).toBeVisible();
+  await addMealToSlot(page, "Breakfast");
+  await expect(
+    page
+      .getByText("Day total")
+      .locator("..")
+      .getByText("100 kcal", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto("/days");
+  await page.getByLabel("Name").fill("Weekend");
+  await page.getByRole("button", { name: "Add day" }).click();
+  await expect(page.getByRole("heading", { name: "Weekend" })).toBeVisible();
+  await addMealToSlot(page, "Breakfast");
+  await addMealToSlot(page, "Lunch");
+  await expect(
+    page
+      .getByText("Day total")
+      .locator("..")
+      .getByText("200 kcal", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto("/calendar");
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  const weekRange = await page
+    .locator("p")
+    .filter({ hasText: "–" })
+    .innerText();
+
+  const monday = dayCard(page, "Monday");
+  await monday
+    .getByLabel("Day plan")
+    .selectOption({ label: "Weekday (100 kcal)" });
+  await monday.getByRole("button", { name: "Place day plan" }).click();
+  await expect(monday.getByRole("link", { name: "Weekday" })).toBeVisible();
+  await expect(monday.getByText("100 kcal", { exact: true })).toBeVisible();
+
+  const saturday = dayCard(page, "Saturday");
+  await saturday
+    .getByLabel("Day plan")
+    .selectOption({ label: "Weekend (200 kcal)" });
+  await saturday.getByRole("button", { name: "Place day plan" }).click();
+  await expect(saturday.getByRole("link", { name: "Weekend" })).toBeVisible();
+  await expect(saturday.getByText("200 kcal", { exact: true })).toBeVisible();
+
+  await expect(
+    dayCard(page, "Tuesday").getByText("No day plan."),
+  ).toBeVisible();
+  await expect(
+    dayCard(page, "Wednesday").getByText("No day plan."),
+  ).toBeVisible();
+  await expect(
+    dayCard(page, "Thursday").getByText("No day plan."),
+  ).toBeVisible();
+  await expect(dayCard(page, "Friday").getByText("No day plan.")).toBeVisible();
+  await expect(dayCard(page, "Sunday").getByText("No day plan.")).toBeVisible();
+  await expect(
+    page
+      .getByText("Week total")
+      .locator("..")
+      .getByText("300 kcal", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Goal for 2 placed days 3,916 kcal"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "This week is under the saved daily goal for the placed days.",
+    ),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Next week" }).click();
+  await expect(
+    page.getByText("No day plans are placed this week."),
+  ).toBeVisible();
+  await expect(page.locator("p").filter({ hasText: "–" })).not.toHaveText(
+    weekRange,
+  );
+
+  await page.getByRole("link", { name: "Previous week" }).click();
+  await expect(page.locator("p").filter({ hasText: "–" })).toHaveText(
+    weekRange,
+  );
+  await expect(monday.getByRole("link", { name: "Weekday" })).toBeVisible();
+  await expect(saturday.getByRole("link", { name: "Weekend" })).toBeVisible();
+  await expect(
+    page
+      .getByText("Week total")
+      .locator("..")
+      .getByText("300 kcal", { exact: true }),
   ).toBeVisible();
 });
 
