@@ -9,11 +9,23 @@ import {
   HeaderMenu,
   HeaderMenuFallback,
 } from "@/src/components/navigation/header-nav";
+import {
+  Offcanvas,
+  OffcanvasNav,
+  OffcanvasNavFallback,
+} from "@/src/components/navigation/offcanvas";
 import styles from "./header.module.css";
+import offcanvasStyles from "./offcanvas.module.css";
 
 const buttonClass = `${primaryButtonClass} ${styles.cta}`;
 
-async function HeaderAccount({ className }: { className: string }) {
+async function HeaderAccount({
+  className,
+  emailClassName,
+}: {
+  className: string;
+  emailClassName: string;
+}) {
   let user = null;
 
   try {
@@ -28,7 +40,7 @@ async function HeaderAccount({ className }: { className: string }) {
 
   return (
     <>
-      <span className={styles.email} title={user.email}>
+      <span className={emailClassName} title={user.email}>
         {user.email}
       </span>
       <form action="/api/auth/logout" method="post">
@@ -42,19 +54,37 @@ async function HeaderAccount({ className }: { className: string }) {
 
 function AccountSlot({
   className,
+  emailClassName = styles.email,
   slotClassName,
   fallback,
 }: {
   className: string;
+  emailClassName?: string;
   slotClassName: string;
   fallback: ReactNode;
 }) {
   return (
     <div className={slotClassName}>
       <Suspense fallback={fallback}>
-        <HeaderAccount className={className} />
+        <HeaderAccount className={className} emailClassName={emailClassName} />
       </Suspense>
     </div>
+  );
+}
+
+function HeaderOffcanvas() {
+  return (
+    <Offcanvas>
+      <Suspense fallback={<OffcanvasNavFallback />}>
+        <OffcanvasNav />
+      </Suspense>
+      <AccountSlot
+        className={buttonClass}
+        emailClassName={offcanvasStyles.accountEmail}
+        slotClassName={offcanvasStyles.account}
+        fallback={<HeaderCtaFallback className={buttonClass} />}
+      />
+    </Offcanvas>
   );
 }
 
@@ -64,11 +94,16 @@ export function Header() {
   return (
     <div className={styles.header}>
       <header className={styles.bar}>
-        <div className={styles.brand}>
-          <Link className={styles.title} href="/">
-            {title}
-          </Link>
-          {slogan ? <p className={styles.slogan}>{slogan}</p> : null}
+        <div className={styles.barLead}>
+          <Suspense fallback={<span className={styles.menuFallback} />}>
+            <HeaderOffcanvas />
+          </Suspense>
+          <div className={styles.brand}>
+            <Link className={styles.title} href="/">
+              {title}
+            </Link>
+            {slogan ? <p className={styles.slogan}>{slogan}</p> : null}
+          </div>
         </div>
         <AccountSlot
           className={buttonClass}
