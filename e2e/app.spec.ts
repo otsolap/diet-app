@@ -706,6 +706,10 @@ test("signed-in user can copy and repeat a placed calendar day", async ({
   await expect(page.getByText("Dec 21 – Dec 27")).toBeVisible();
 
   const saturday = dayCard(page, "Saturday");
+  await saturday
+    .getByLabel("Day plan")
+    .selectOption({ label: "Weekend (200 kcal)" });
+  await saturday.getByRole("button", { name: "Place day plan" }).click();
   await expect(saturday.getByRole("link", { name: "Weekend" })).toBeVisible();
   await expect(saturday.getByText("200 kcal", { exact: true })).toBeVisible();
   await monday.getByLabel("Copy to date").fill("2026-12-26");
@@ -835,8 +839,8 @@ test("over-limit repeat and failed copy or repeat show calendar errors", async (
     dayCard(page, "Wednesday").getByText("No day plan."),
   ).toBeVisible();
   await expect(
-    dayCard(page, "Saturday").getByText("No day plan."),
-  ).toBeVisible();
+    dayCard(page, "Saturday").getByRole("link", { name: "Weekday" }),
+  ).toHaveCount(0);
 
   await page.goto("/calendar?week=2026-12-21");
   await monday.getByRole("button", { name: "Repeat day" }).click();
