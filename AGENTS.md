@@ -7,6 +7,8 @@ Follow the rules in `.grok/rules/`:
 - `maintainer.md` — planning and git
 - `dev-session.md` — dev server and Docker
 
+Read `docs/SECURITY.md` for the threat model.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
