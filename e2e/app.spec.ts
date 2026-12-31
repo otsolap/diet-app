@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { query } from "../src/lib/db";
+import { resetE2eDatabase } from "./reset-db";
 
 const ownerEmail = "owner@example.com";
 const ownerPassword = "twelve chars!!";
@@ -29,6 +30,10 @@ function loadLocalEnv() {
 }
 
 test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async () => {
+  await resetE2eDatabase();
+});
 
 test("about page is public", async ({ page }) => {
   await page.goto("/about");
